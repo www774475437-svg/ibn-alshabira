@@ -8,7 +8,7 @@ from pathlib import Path
 
 TEAM = "373H2CNKHF"
 BUNDLE = "com.ibnalshabira.ibnAlshabira"
-PROFILE = "Ibn Alshabira App Store"
+PROFILE = os.environ.get("PROFILE_NAME") or "Ibn Alshabira App Store"
 IOS_CLIENT = "402664894391-tab9bp8c3cn00hnsldll4j51jpq9jsuk"
 SIGN = os.environ.get("SIGN") == "1"
 
