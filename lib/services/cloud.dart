@@ -53,13 +53,17 @@ class Cloud extends ChangeNotifier {
   Future<void> init() async {
     try {
       await Firebase.initializeApp(
-        options: const FirebaseOptions(
+        options: FirebaseOptions(
           apiKey: 'AIzaSyCOpkQxy5gP2-PuFAphg_tlJBv2gI8RkVI',
-          appId: '1:402664894391:android:b09cad286f2dd5a1604232',
+          appId: isApple
+              ? '1:402664894391:ios:df3fc0f099d5c02f604232'
+              : '1:402664894391:android:b09cad286f2dd5a1604232',
           messagingSenderId: '402664894391',
           projectId: 'ibn-alshabira',
           authDomain: 'ibn-alshabira.firebaseapp.com',
           storageBucket: 'ibn-alshabira.firebasestorage.app',
+          iosBundleId: isApple ? 'com.ibnalshabira.ibnAlshabira' : null,
+          iosClientId: isApple ? '$_iosClientId.apps.googleusercontent.com' : null,
         ),
       );
       ready = true;
@@ -182,6 +186,11 @@ class Cloud extends ChangeNotifier {
       _db.collection('log').orderBy('at', descending: true).limit(200).snapshots();
 
   // ---------------------------------------------------------------- Auth
+  static const _iosClientId = '402664894391-tab9bp8c3cn00hnsldll4j51jpq9jsuk';
+
+  /// The iPhone/iPad copy (not the website).
+  static bool get isApple => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
   static const _webClientId =
       '402664894391-nlspbi9qo7lc65qkcngbufdh15n255jb.apps.googleusercontent.com';
   bool _googleReady = false;
@@ -189,7 +198,10 @@ class Cloud extends ChangeNotifier {
 
   Future<void> _ensureGoogle() async {
     if (_googleReady) return;
-    await GoogleSignIn.instance.initialize(serverClientId: _webClientId);
+    await GoogleSignIn.instance.initialize(
+      clientId: isApple ? '$_iosClientId.apps.googleusercontent.com' : null,
+      serverClientId: _webClientId,
+    );
     _googleReady = true;
   }
 
@@ -224,6 +236,31 @@ class Cloud extends ChangeNotifier {
       if (e.code == GoogleSignInExceptionCode.canceled) return 'أُلغي تسجيل الدخول';
       return 'تعذّر تسجيل الدخول (${e.code.name})';
     } on FirebaseAuthException catch (e) {
+      return 'تعذّر تسجيل الدخول (${e.code})';
+    } catch (e) {
+      return 'تعذّر تسجيل الدخول';
+    } finally {
+      _signingIn = false;
+    }
+  }
+
+  /// «الدخول بحساب Apple» (iPhone; Apple asks for it beside Google).
+  Future<String?> signInWithApple() async {
+    if (!ready) return 'الخدمة غير متاحة الآن، تأكد من الاتصال بالإنترنت';
+    if (_signingIn) return null;
+    _signingIn = true;
+    try {
+      final provider = AppleAuthProvider()
+        ..addScope('email')
+        ..addScope('name');
+      if (kIsWeb) {
+        await FirebaseAuth.instance.signInWithPopup(provider);
+      } else {
+        await FirebaseAuth.instance.signInWithProvider(provider);
+      }
+      return null;
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'canceled' || e.code == 'web-context-canceled') return 'أُلغي تسجيل الدخول';
       return 'تعذّر تسجيل الدخول (${e.code})';
     } catch (e) {
       return 'تعذّر تسجيل الدخول';
