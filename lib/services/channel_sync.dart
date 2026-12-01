@@ -13,7 +13,7 @@ import '../data/repository.dart';
 
 /// Keeps the channel's posts inside the app equal to the channel itself,
 /// without a new version: the site publishes a short mark for every post
-/// (sync.json) and the posts in small files (sync/<n>.json). This copy
+/// (sync/index.json) and the posts in small files (sync/<n>.json). This copy
 /// compares the marks with its own, downloads only the files that hold a
 /// new or corrected post, and drops what the sheikh deleted. Everything is
 /// kept on the phone, so it stays when there is no internet.
@@ -102,7 +102,7 @@ class ChannelSync {
       final prefs = await SharedPreferences.getInstance();
       final now = DateTime.now().millisecondsSinceEpoch;
       if (!force && now - (prefs.getInt('channelSyncAt') ?? 0) < _every.inMilliseconds) return;
-      final remote = await _get('assets/assets/data/sync.json');
+      final remote = await _get('sync/index.json');
       if (remote is! Map || remote['h'] is! Map) return;
       final rh = {for (final e in (remote['h'] as Map).entries) '${e.key}': '${e.value}'};
       if (rh.length < 50) return;

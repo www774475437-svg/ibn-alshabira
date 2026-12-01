@@ -152,6 +152,7 @@ jobs:
         run: |
           mkdir -p build/web/sync
           cp assets/data/sync/*.json build/web/sync/ || true
+          cp assets/data/sync.json build/web/sync/index.json || true
 
       - name: The APK on our own domain (ibnalshabira.com/ibn-alshabira.apk)
         env:

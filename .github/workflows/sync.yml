@@ -49,9 +49,10 @@ jobs:
           mkdir -p site/sync site/assets/assets/data
           rm -f site/sync/*.json
           cp assets/data/sync/*.json site/sync/
-          cp assets/data/sync.json assets/data/latest.json site/assets/assets/data/
+          cp assets/data/sync.json site/sync/index.json
+          cp assets/data/latest.json site/assets/assets/data/
           cd site
-          git add -A sync assets/assets/data/sync.json assets/assets/data/latest.json
+          git add -A sync assets/assets/data/latest.json
           if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "channel sync"
           git push -q origin HEAD:gh-pages || echo "the website was being published; next round"
