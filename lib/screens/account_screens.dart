@@ -1005,29 +1005,29 @@ class AppOnlyScreen extends StatelessWidget {
 }
 
 
-/// «حذف الحساب»: the owner deletes his own account; 30 days to take it back.
+/// «حذف الحساب»: the owner deletes his own account for good, right now.
 Future<void> _askDelete(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: const Text('حذف الحساب'),
       content: const Text(
-        'سيُحذف حسابك وأسئلتك ومحفوظاتك بعد 30 يوماً.\n'
-        'إن غيّرت رأيك قبلها فسجّل الدخول واضغط «استعادة حسابي».',
+        'سيُحذف حسابك وأسئلتك ومحفوظاتك من خوادمنا نهائياً الآن، ولا يمكن التراجع عن ذلك.\n'
+        'تبقى المحفوظات التي على جوالك وحده كما هي.',
         style: TextStyle(height: 1.8),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
         TextButton(
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('احذف حسابي', style: TextStyle(color: Colors.red)),
+          child: const Text('احذف حسابي نهائياً', style: TextStyle(color: Colors.red)),
         ),
       ],
     ),
   );
   if (ok != true) return;
-  final err = await Cloud.instance.requestDeletion();
-  if (context.mounted) _toast(context, err ?? 'سُجّل طلب الحذف، وخرجت من حسابك');
+  final err = await Cloud.instance.deleteNow();
+  if (context.mounted) _toast(context, err ?? 'حُذف حسابك نهائياً');
 }
 
 

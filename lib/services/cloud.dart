@@ -398,6 +398,14 @@ class Cloud extends ChangeNotifier {
       }
       await _db.doc('users/${u.uid}').delete();
       pendingDeleteAt = null;
+      // Apple asks that his Apple sign-in link is cut when the account goes.
+      if (u.providerData.any((p) => p.providerId == 'apple.com')) {
+        try {
+          final cred = await u.reauthenticateWithProvider(AppleAuthProvider());
+          final code = cred.additionalUserInfo?.authorizationCode;
+          if (code != null) await FirebaseAuth.instance.revokeTokenWithAuthorizationCode(code);
+        } catch (_) {}
+      }
       try {
         await u.delete();
       } on FirebaseAuthException catch (e) {
