@@ -26,6 +26,8 @@ jobs:
             assets/data/fatwas.json
             assets/data/channel.json
             assets/data/latest.json
+            assets/data/sync.json
+            assets/data/sync
 
   android:
     needs: data
@@ -145,6 +147,11 @@ jobs:
 
       - name: Privacy and account deletion pages (for Google Play)
         run: cp -r tool/web_pages/. build/web/
+
+      - name: The channel's posts in small files (installed apps take what changed)
+        run: |
+          mkdir -p build/web/sync
+          cp assets/data/sync/*.json build/web/sync/ || true
 
       - name: The APK on our own domain (ibnalshabira.com/ibn-alshabira.apk)
         env:

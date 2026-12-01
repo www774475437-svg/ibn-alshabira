@@ -1,0 +1,57 @@
+name: Channel posts for installed apps (every 2 hours)
+
+# Reads the sheikh's channel and puts on the website what it holds now, in
+# small files. Installed apps take from them what is new, what the sheikh
+# corrected and what he deleted, without a new version of the app.
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: channel-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Posts from the sheikh's Telegram channel
+        run: python3 tool/fetch_telegram.py
+
+      - name: Only when the whole channel was read
+        id: ok
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          try:
+              s = json.load(open('assets/data/sync.json'))
+              print('ok=%s' % ('true' if s.get('ok') and s.get('n', 0) > 1000 else 'false'))
+          except Exception:
+              print('ok=false')
+          PY
+
+      - name: The website as it is now
+        if: steps.ok.outputs.ok == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
+
+      - name: Put the files on the website
+        if: steps.ok.outputs.ok == 'true'
+        run: |
+          mkdir -p site/sync site/assets/assets/data
+          rm -f site/sync/*.json
+          cp assets/data/sync/*.json site/sync/
+          cp assets/data/sync.json assets/data/latest.json site/assets/assets/data/
+          cd site
+          git add -A sync assets/assets/data/sync.json assets/assets/data/latest.json
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "channel sync"
+          git push -q origin HEAD:gh-pages || echo "the website was being published; next round"

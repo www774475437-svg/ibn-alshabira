@@ -14,6 +14,7 @@ import 'screens/splash_screen.dart';
 import 'services/cloud.dart';
 import 'services/day_log.dart';
 import 'services/fresh_posts.dart';
+import 'services/channel_sync.dart';
 import 'services/live_feed.dart';
 import 'services/challenge.dart';
 import 'services/tour.dart';
@@ -58,8 +59,15 @@ Future<void> main() async {
   runApp(const IbnAlshabiraApp());
   Cloud.instance.init();
   // Daily site data first, then the channel itself (new posts within minutes).
-  loadFreshPosts().whenComplete(() => LiveFeed.refresh());
-  Timer.periodic(const Duration(minutes: 10), (_) => LiveFeed.refresh());
+  // Then what the channel holds now: corrected and deleted posts too.
+  ChannelSync.restore()
+      .whenComplete(loadFreshPosts)
+      .whenComplete(() => LiveFeed.refresh())
+      .whenComplete(() => ChannelSync.run());
+  Timer.periodic(const Duration(minutes: 5), (_) {
+    LiveFeed.refresh();
+    ChannelSync.run();
+  });
   Future<void>.delayed(const Duration(seconds: 8), () {
     if (Cloud.instance.user != null) Challenges.instance.load();
     // Invites to a challenge by one's number: looked for every 30 seconds

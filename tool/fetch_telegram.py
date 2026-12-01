@@ -53,6 +53,7 @@ def main():
     FROM_APP = _from_app()
     posts = {}
     before = None
+    complete = False  # True only when the channel was read to its first post
     for page in range(MAX_PAGES):
         url = 'https://t.me/s/%s' % CHANNEL + ('?before=%d' % before if before else '')
         try:
@@ -76,12 +77,14 @@ def main():
             dt = time_re.search(block)
             posts[pid] = {'id': pid, 'text': text, 'date': dt.group(1)[:10] if dt else ''}
         if not found:
+            complete = before is not None and before <= 30
             break
         low = min(found)
         if before is not None and low >= before:
             break
         before = low
         if low <= 1:
+            complete = True
             break
         time.sleep(0.15)
     if not posts:
@@ -90,7 +93,8 @@ def main():
     items = sorted(posts.values(), key=lambda p: -p['id'])
     print('channel posts:', len(items), 'pages:', page + 1)
     import channel_to_answers
-    channel_to_answers.convert(items)
+    print('complete:', complete)
+    channel_to_answers.convert(items, complete)
 
 
 if __name__ == '__main__':

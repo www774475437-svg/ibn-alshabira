@@ -6,9 +6,11 @@ word for word, sorted into chapters by keywords.
 - Short posts (notices, links) stay only in «من قناة الشيخ».
 Writes assets/data/fatwas.json and assets/data/channel.json.
 Staff can move any answer to another chapter from inside the app."""
+import hashlib
 import json
 import os
 import re
+import shutil
 
 from telegram_to_fatwas import norm
 
@@ -121,7 +123,7 @@ def split(text):
     return q, a
 
 
-def convert(posts):
+def convert(posts, complete=False):
     answers, rest = [], []
     for p in posts:
         text = clean(p['text'])
@@ -151,9 +153,44 @@ def convert(posts):
     # The newest answers, for apps installed before these were posted.
     with open(os.path.join(DATA, 'latest.json'), 'w', encoding='utf-8') as f:
         json.dump(answers[-80:], f, ensure_ascii=False)
+    write_sync(answers, rest, complete)
     by = {}
     for a in answers:
         by[a['chapter']] = by.get(a['chapter'], 0) + 1
     print('answers:', sum(1 for a in answers if a['type'] == 'fatwa'),
           'articles:', sum(1 for a in answers if a['type'] == 'article'),
           'short posts:', len(rest), 'by chapter:', by)
+
+
+SYNC_DIR = os.path.join(DATA, 'sync')  # a sub-folder is not packed into the app
+CHUNK = 100
+
+
+def _h(item):
+    return hashlib.md5(json.dumps(item, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()[:8]
+
+
+def write_sync(answers, rest, complete):
+    """For apps already installed: what the channel holds now, so each app
+    adds what is new, corrects what the sheikh edited and drops what he
+    deleted, without a new version.
+    - assets/data/sync.json: a short mark for every post (inside the app
+      too: it tells the app what it was built with).
+    - assets/data/sync/<n>.json: the posts themselves, a hundred numbers per file
+      (on the website only; the app downloads just the files that changed)."""
+    marks, chunks = {}, {}
+    for a in answers:
+        pid = int(a['id'][3:])
+        marks[str(pid)] = _h(a)
+        chunks.setdefault(pid // CHUNK, {'f': [], 'c': []})['f'].append(a)
+    for c in rest:
+        marks[str(c['id'])] = _h(c)
+        chunks.setdefault(c['id'] // CHUNK, {'f': [], 'c': []})['c'].append(c)
+    with open(os.path.join(DATA, 'sync.json'), 'w', encoding='utf-8') as f:
+        json.dump({'v': 1, 'ok': bool(complete), 'n': len(marks), 'h': marks}, f, separators=(',', ':'))
+    shutil.rmtree(SYNC_DIR, ignore_errors=True)
+    os.makedirs(SYNC_DIR)
+    for k, v in chunks.items():
+        with open(os.path.join(SYNC_DIR, '%d.json' % k), 'w', encoding='utf-8') as f:
+            json.dump(v, f, ensure_ascii=False, separators=(',', ':'))
+    print('sync: posts', len(marks), 'files', len(chunks), 'complete', complete)

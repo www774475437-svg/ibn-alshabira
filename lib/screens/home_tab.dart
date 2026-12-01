@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import '../services/update_check.dart';
 import '../services/fresh_posts.dart';
+import '../services/channel_sync.dart';
 import '../services/live_feed.dart';
 
 import '../data/hijri.dart';
@@ -115,6 +116,7 @@ class _HomeTabState extends State<HomeTab> {
         onRefresh: () async {
           await loadFreshPosts();
           await LiveFeed.refresh(force: true);
+          await ChannelSync.run(force: true);
           await Future<void>.delayed(const Duration(milliseconds: 400));
         },
         child: CustomScrollView(

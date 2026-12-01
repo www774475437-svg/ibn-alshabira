@@ -242,6 +242,7 @@ class Repository extends ChangeNotifier {
 
   /// Posts published after this build was made, fetched from the site.
   void addFresh(List<Fatwa> items) {
+    items = [for (final f in items) if (!_isGone(f.id)) f];
     // Posts read straight from the channel are replaced by the site's copy,
     // which is already sorted into its chapter.
     final better = {for (final f in items) if (_liveIds.contains(f.id)) f.id: f};
@@ -341,7 +342,42 @@ class Repository extends ChangeNotifier {
   /// read from the channel directly). Nothing already known is replaced.
   final Set<String> _liveIds = {};
 
+  /// Channel posts the sheikh deleted (told by the site's sync file).
+  final Set<int> _gone = {};
+  bool _isGone(String id) => id.startsWith('tg-') && _gone.contains(int.tryParse(id.substring(3)));
+
+  /// What the channel holds now, for a copy installed earlier: new posts
+  /// come in, posts the sheikh corrected replace the old wording, and posts
+  /// he deleted leave. The staff's own corrections stay on top as before.
+  void applyChannelSync(Set<int> deleted, List<Fatwa> items, List<ChannelPost> posts) {
+    if (deleted.isEmpty && items.isEmpty && posts.isEmpty) return;
+    final touched = <int>{
+      ...deleted,
+      for (final f in items) int.tryParse(f.id.substring(3)) ?? -1,
+      for (final p in posts) p.id,
+    };
+    _gone
+      ..addAll(deleted)
+      ..removeWhere((id) => !deleted.contains(id) && touched.contains(id));
+    final touchedIds = {for (final id in touched) 'tg-$id'};
+    for (final f in items) {
+      _index(f);
+    }
+    _bundled = [for (final f in _bundled) if (!touchedIds.contains(f.id)) f, ...items];
+    _liveIds.removeAll(touchedIds);
+    _channelBase = [for (final p in _channelBase) if (!touched.contains(p.id)) p, ...posts];
+    _buildChannel();
+    if (_lastEdits != null) {
+      applyRemote(_lastPublished ?? const [], _lastEdits!);
+    } else {
+      fatwas = List.of(_bundled);
+      notifyListeners();
+    }
+  }
+
   void addLive(List<Fatwa> items, List<ChannelPost> posts) {
+    items = [for (final f in items) if (!_isGone(f.id)) f];
+    posts = [for (final p in posts) if (!_gone.contains(p.id)) p];
     final have = {for (final f in _bundled) f.id};
     final fresh = [for (final f in items) if (have.add(f.id)) f];
     _liveIds.addAll(fresh.map((f) => f.id));
