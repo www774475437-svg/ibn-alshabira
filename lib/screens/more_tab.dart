@@ -44,7 +44,7 @@ class MoreTab extends StatelessWidget {
       body: ListenableBuilder(
         listenable: Listenable.merge([repo, Cloud.instance]),
         builder: (context, _) => ListView(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.only(top: 8, bottom: 110),
           children: [
             const MyPageCard(),
             _BigCard(
@@ -149,6 +149,16 @@ class MoreTab extends StatelessWidget {
             ),
             const _Group('الحساب'),
             _Section(children: [
+              ListTile(
+                leading: const _IconBox(Icons.manage_accounts_outlined),
+                title: Text(Cloud.instance.user == null ? 'تسجيل الدخول أو إنشاء حساب' : 'حسابي'),
+                subtitle: Text(Cloud.instance.user == null
+                    ? 'اختياري؛ بجوجل أو Apple أو البريد'
+                    : 'بياناتك وتسجيل الخروج وحذف الحساب'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const AccountScreen())),
+              ),
               ListTile(
                 leading: const _IconBox(Icons.trending_up),
                 title: const Text('الأكثر قراءة'),
