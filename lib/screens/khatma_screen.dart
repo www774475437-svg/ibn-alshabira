@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/audio_center.dart';
 import '../services/khatma.dart';
 import '../theme.dart';
 import 'quran_screen.dart';
@@ -36,6 +37,29 @@ class _KhatmaScreenState extends State<KhatmaScreen> {
   }
 
   void _read(int page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuranScreen(openPage: page)));
+
+  String _time(int h, int m) {
+    final pm = h >= 12;
+    final hh = h % 12 == 0 ? 12 : h % 12;
+    return '${_n(hh)}:${m.toString().padLeft(2, '0').split('').map((c) => _n(int.parse(c))).join()} ${pm ? 'مساءً' : 'صباحًا'}';
+  }
+
+  /// The wird read aloud, verse by verse, with the reciter chosen in the mushaf.
+  Future<void> _listen(int fromPage, int toPage) async {
+    final q = _q;
+    if (q == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final reciter = await savedQuranReciter();
+    final from = q.pageStart[fromPage - 1];
+    final to = toPage >= Khatma.pages ? q.verses.length - 1 : q.pageStart[toPage] - 1;
+    final items = await quranQueue(q, reciter, from, to);
+    if (items.isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('تعذّر الوصول إلى التلاوة، تأكد من الإنترنت')));
+      return;
+    }
+    AudioCenter.instance.playQueue(items, 0);
+    messenger.showSnackBar(SnackBar(content: Text('يقرأ ${quranReciterName(reciter)} ورد اليوم')));
+  }
 
   Future<bool> _sure(String text) async =>
       await showDialog<bool>(
@@ -139,6 +163,14 @@ class _KhatmaScreenState extends State<KhatmaScreen> {
                     const SizedBox(height: 8),
                     Pulse(
                       child: OutlinedButton.icon(
+                        onPressed: () => _listen(math.max(a, k.nextPage), b),
+                        icon: const Icon(Icons.headphones_rounded),
+                        label: const Text('استمع إلى الورد'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Pulse(
+                      child: OutlinedButton.icon(
                         onPressed: () {
                           k.markWird();
                           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('سُجِّل الورد، تقبّل الله منك')));
@@ -160,10 +192,35 @@ class _KhatmaScreenState extends State<KhatmaScreen> {
                       onPressed: () => showNewKhatma(context), icon: const Icon(Icons.add_rounded), label: const Text('ختمة جديدة')),
                 ),
               ],
+              _Title('إحصاءات القراءة'),
+              _Box(
+                child: Column(children: [
+                  Row(children: [
+                    Expanded(child: _Stat(value: _n(k.weekPages), label: 'صفحة هذا الأسبوع', icon: Icons.menu_book_rounded)),
+                    Expanded(child: _Stat(value: _n(k.streak), label: k.streak == 1 ? 'يوم مواظبة' : 'أيام مواظبة متتالية', icon: Icons.local_fire_department_rounded)),
+                    Expanded(child: _Stat(value: _n(k.left), label: 'صفحة باقية', icon: Icons.flag_rounded)),
+                  ]),
+                  const SizedBox(height: 14),
+                  _WeekBars(values: k.lastWeek),
+                ]),
+              ),
               _Title('خيارات الختمة'),
               _Box(
                 padding: EdgeInsets.zero,
                 child: Column(children: [
+                  SwitchListTile(
+                    secondary: const Icon(Icons.notifications_active_outlined),
+                    title: const Text('تذكير يومي بالورد'),
+                    subtitle: Text(k.remind ? 'كل يوم الساعة ${_time(k.remindHour, k.remindMinute)}' : 'إشعار لطيف في الوقت الذي تختاره'),
+                    value: k.remind,
+                    onChanged: (v) async {
+                      if (!v) return k.setReminder(false);
+                      final t = await showTimePicker(
+                          context: context, initialTime: TimeOfDay(hour: k.remindHour, minute: k.remindMinute));
+                      if (t != null) k.setReminder(true, hour: t.hour, minute: t.minute);
+                    },
+                  ),
+                  const Divider(indent: 56),
                   ListTile(
                     leading: Icon(k.paused ? Icons.play_circle_outline_rounded : Icons.pause_circle_outline_rounded),
                     title: Text(k.paused ? 'أكمل الختمة' : 'إيقاف مؤقت'),
@@ -295,6 +352,70 @@ class _WirdRow extends StatelessWidget {
           style: TextStyle(fontWeight: now ? FontWeight.w800 : FontWeight.w600, color: now ? accent : null)),
       subtitle: Text('$place  ←  صفحة ${_n(pages.$2)}'),
       trailing: const Icon(Icons.chevron_left),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  final String value, label;
+  final IconData icon;
+  const _Stat({required this.value, required this.label, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return Column(children: [
+      Icon(icon, color: accent, size: 22),
+      const SizedBox(height: 4),
+      Text(value, style: TextStyle(fontFamily: kUiFont, fontSize: 22, fontWeight: FontWeight.w800, color: accent)),
+      Text(label,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontFamily: kUiFont, fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+    ]);
+  }
+}
+
+/// Seven small bars: the pages of each of the last seven days, today on the left end.
+class _WeekBars extends StatelessWidget {
+  final List<int> values;
+  const _WeekBars({required this.values});
+
+  static const _days = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final top = values.fold<int>(1, (a, b) => b > a ? b : a);
+    final now = DateTime.now();
+    return SizedBox(
+      height: 104,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        for (var i = 0; i < values.length; i++)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                if (values[i] > 0)
+                  Text(_n(values[i]), style: TextStyle(fontFamily: kUiFont, fontSize: 11, color: accent, fontWeight: FontWeight.w700)),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: values[i] / top),
+                  duration: const Duration(milliseconds: 700),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, v, __) => Container(
+                    height: 6 + 56 * v,
+                    decoration: BoxDecoration(
+                      color: i == values.length - 1 ? accent : accent.withValues(alpha: values[i] > 0 ? .45 : .12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(_days[now.subtract(Duration(days: values.length - 1 - i)).weekday % 7],
+                    style: TextStyle(fontFamily: kUiFont, fontSize: 10.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              ]),
+            ),
+          ),
+      ]),
     );
   }
 }

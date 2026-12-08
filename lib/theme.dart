@@ -250,7 +250,7 @@ ThemeData _calmTheme(bool dark, String fontFamily) {
     fontFamily: fontFamily.isEmpty ? null : fontFamily,
     colorScheme: scheme,
     scaffoldBackgroundColor: bg,
-    extensions: [BrandColors(brand: dark ? const Color(0xFF2A2218) : kCalmBrownDark)],
+    extensions: [BrandColors(brand: dark ? const Color(0xFF2A2218) : kCalmBrownDark, calm: true)],
     appBarTheme: AppBarTheme(
       centerTitle: false,
       backgroundColor: bg,
@@ -427,16 +427,32 @@ class _PulseState extends State<Pulse> {
 /// The dark brand colour of the palette, for the coloured cards (gold on it).
 class BrandColors extends ThemeExtension<BrandColors> {
   final Color brand;
-  const BrandColors({required this.brand});
+
+  /// The calm look («هادئ»): white cards and tinted icons instead of coloured blocks.
+  final bool calm;
+  const BrandColors({required this.brand, this.calm = false});
   @override
-  BrandColors copyWith({Color? brand}) => BrandColors(brand: brand ?? this.brand);
+  BrandColors copyWith({Color? brand, bool? calm}) => BrandColors(brand: brand ?? this.brand, calm: calm ?? this.calm);
   @override
   BrandColors lerp(ThemeExtension<BrandColors>? other, double t) =>
-      other is BrandColors ? BrandColors(brand: Color.lerp(brand, other.brand, t)!) : this;
+      other is BrandColors ? BrandColors(brand: Color.lerp(brand, other.brand, t)!, calm: t < .5 ? calm : other.calm) : this;
 }
 
 /// The dark brand color of the current palette (cards, icon boxes).
 Color brandColor(BuildContext context) => Theme.of(context).extension<BrandColors>()?.brand ?? kTealDark;
+
+/// Whether the calm look is on.
+bool isCalm(BuildContext context) => Theme.of(context).extension<BrandColors>()?.calm ?? false;
+
+/// A white rounded card with a soft shadow, the one card of the calm look.
+BoxDecoration calmCard(BuildContext context, {double radius = 24}) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return BoxDecoration(
+    color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
+    borderRadius: BorderRadius.circular(radius),
+    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .25 : .05), blurRadius: 14, offset: const Offset(0, 4))],
+  );
+}
 
 /// Kept for older call sites.
 Color headerColor(BuildContext context, String palette) => brandColor(context);

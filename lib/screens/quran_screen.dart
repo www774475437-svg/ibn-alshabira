@@ -834,10 +834,14 @@ class _TafsirState extends State<_Tafsir> {
   }
 }
 
-/// Reciters of the Mushaf (verse by verse from everyayah.com, streamed —
-/// nothing is added to the app's size).
+/// Reciters of the Mushaf. Verse by verse from everyayah.com (streamed — nothing is added to
+/// the app's size); the ones marked «سورة كاملة» play whole suras.
 const quranReciters = [
   ('Alafasy_128kbps', 'مشاري العفاسي'),
+  ('Fares_Abbad_64kbps', 'فارس عباد'),
+  ('mq:خالد الجليل', 'خالد الجليل (سورة كاملة)'),
+  ('sr:hajuri', 'يحيى الحجوري (سورة كاملة)'),
+  ('Yasser_Ad-Dussary_128kbps', 'ياسر الدوسري'),
   ('Abdul_Basit_Murattal_192kbps', 'عبد الباسط عبد الصمد'),
   ('Husary_128kbps', 'محمود خليل الحصري'),
   ('Minshawy_Murattal_128kbps', 'محمد صديق المنشاوي'),
@@ -845,11 +849,90 @@ const quranReciters = [
   ('Abdurrahmaan_As-Sudais_192kbps', 'عبد الرحمن السديس'),
   ('Saood_ash-Shuraym_128kbps', 'سعود الشريم'),
   ('MaherAlMuaiqly128kbps', 'ماهر المعيقلي'),
+  ('Hudhaify_128kbps', 'علي الحذيفي'),
+  ('Nasser_Alqatami_128kbps', 'ناصر القطامي'),
+  ('Abdullaah_3awwaad_Al-Juhaynee_128kbps', 'عبد الله الجهني'),
+  ('Khaalid_Abdullaah_al-Qahtaanee_192kbps', 'خالد القحطاني'),
+  ('Abu_Bakr_Ash-Shaatree_128kbps', 'أبو بكر الشاطري'),
+  ('Muhammad_Jibreel_128kbps', 'محمد جبريل'),
+  ('Abdullah_Basfar_192kbps', 'عبد الله بصفر'),
+  ('Ali_Jaber_64kbps', 'علي جابر'),
+  ('Hani_Rifai_192kbps', 'هاني الرفاعي'),
+  ('Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net', 'أحمد بن علي العجمي'),
   ('Ghamadi_40kbps', 'سعد الغامدي'),
-  ('Yasser_Ad-Dussary_128kbps', 'ياسر الدوسري'),
+  ('Ayman_Sowaid_64kbps', 'أيمن سويد (المصحف المعلّم)'),
 ];
 
-/// «استمع»: this verse to the end of the sura, with the chosen reciter.
+String quranReciterName(String id) =>
+    quranReciters.firstWhere((x) => x.$1 == id, orElse: () => quranReciters.first).$2;
+
+Future<String> savedQuranReciter() async {
+  final r = (await SharedPreferences.getInstance()).getString('quran_reciter');
+  return r != null && quranReciters.any((x) => x.$1 == r) ? r : quranReciters.first.$1;
+}
+
+/// The folder of a whole-sura recitation of mp3quran.net, found once by the reciter's name and kept.
+Future<String?> _mp3quranServer(String name) async {
+  final p = await SharedPreferences.getInstance();
+  final key = 'mq_server_$name';
+  final kept = p.getString(key);
+  if (kept != null) return kept;
+  try {
+    final r = await http
+        .get(Uri.parse('https://mp3quran.net/api/v3/reciters?language=ar'))
+        .timeout(const Duration(seconds: 25));
+    if (r.statusCode != 200) return null;
+    final m = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+    for (final rec in (m['reciters'] as List? ?? const [])) {
+      final rm = rec as Map<String, dynamic>;
+      if (!'${rm['name']}'.contains(name)) continue;
+      for (final mo in (rm['moshaf'] as List? ?? const [])) {
+        final mm = mo as Map<String, dynamic>;
+        if (!'${mm['name']}'.contains('حفص')) continue;
+        var server = '${mm['server'] ?? ''}'.trim().replaceFirst('http://', 'https://');
+        if (server.isEmpty) continue;
+        if (!server.endsWith('/')) server = '$server/';
+        await p.setString(key, server);
+        return server;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+/// The recitation from verse [from] to verse [to] (indexes of the whole mushaf), each verse
+/// [repeat] times. Whole-sura reciters play the suras from the sura of [from] to the sura of [to].
+Future<List<AudioItem>> quranQueue(QuranData q, String reciter, int from, int to, {int repeat = 1}) async {
+  final name = quranReciterName(reciter);
+  final items = <AudioItem>[];
+  final (s0, _) = q.at(from);
+  final (s1, _) = q.at(to.clamp(from, q.verses.length - 1));
+  String pad(int n) => n.toString().padLeft(3, '0');
+  if (reciter.startsWith('sr:') || reciter.startsWith('mq:')) {
+    final base = reciter == 'sr:hajuri'
+        ? 'https://www774475437-svg.github.io/smart-mushaf/hajuri/'
+        : await _mp3quranServer(reciter.substring(3));
+    if (base == null) return items;
+    for (var s = s0; s <= s1; s++) {
+      for (var k = 0; k < repeat; k++) {
+        items.add(AudioItem('سورة ${q.names[s - 1]}', '$base${pad(s)}.mp3', by: name));
+      }
+    }
+    return items;
+  }
+  for (var i = from; i <= to && i < q.verses.length; i++) {
+    final (ss, vv) = q.at(i);
+    for (var k = 0; k < repeat; k++) {
+      items.add(AudioItem('${q.names[ss - 1]} · الآية ${QuranData.digits(vv)}',
+          'https://everyayah.com/data/$reciter/${pad(ss)}${pad(vv)}.mp3',
+          by: name));
+    }
+  }
+  return items;
+}
+
+/// «استمع»: from this verse on — to the end of the sura, or on through the mushaf — with the
+/// chosen reciter, each verse once or repeated for memorizing.
 class _Listen extends StatefulWidget {
   final QuranData q;
   final int index;
@@ -861,71 +944,116 @@ class _Listen extends StatefulWidget {
 
 class _ListenState extends State<_Listen> {
   String _reciter = quranReciters.first.$1;
+  int _repeat = 1;
+  bool _onward = true; // on through the mushaf, not only to the end of the sura
 
   @override
   void initState() {
     super.initState();
+    savedQuranReciter().then((r) {
+      if (mounted) setState(() => _reciter = r);
+    });
     SharedPreferences.getInstance().then((p) {
-      final r = p.getString('quran_reciter');
-      if (r != null && quranReciters.any((x) => x.$1 == r) && mounted) setState(() => _reciter = r);
+      if (mounted) {
+        setState(() {
+          _repeat = p.getInt('quran_repeat') ?? 1;
+          _onward = p.getBool('quran_onward') ?? true;
+        });
+      }
     });
   }
 
-  String get _name => quranReciters.firstWhere((x) => x.$1 == _reciter).$2;
+  String get _name => quranReciterName(_reciter);
 
-  void _play() {
+  Future<void> _play() async {
     final q = widget.q;
     final (s, _) = q.at(widget.index);
-    final items = <AudioItem>[];
-    for (var i = widget.index; i < q.verses.length; i++) {
-      final (ss, vv) = q.at(i);
-      if (ss != s) break;
-      final file = '${ss.toString().padLeft(3, '0')}${vv.toString().padLeft(3, '0')}';
-      items.add(AudioItem('${q.names[s - 1]} · الآية ${QuranData.digits(vv)}',
-          'https://everyayah.com/data/$_reciter/$file.mp3', by: _name));
+    var to = widget.index;
+    if (_onward) {
+      to = (widget.index + 400).clamp(0, q.verses.length - 1);
+    } else {
+      while (to + 1 < q.verses.length && q.at(to + 1).$1 == s) {
+        to++;
+      }
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
+    final items = await quranQueue(q, _reciter, widget.index, to, repeat: _repeat);
+    if (items.isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('تعذّر الوصول إلى التلاوة، تأكد من الإنترنت')));
+      return;
     }
     AudioCenter.instance.playQueue(items, 0);
-    Navigator.of(context).maybePop();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('يقرأ $_name حتى آخر السورة')));
+    nav.maybePop();
+    messenger.showSnackBar(SnackBar(
+        content: Text(_onward ? 'يقرأ $_name من هذه الآية ويستمر' : 'يقرأ $_name حتى آخر السورة')));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Row(children: [
-      Expanded(
-        child: FilledButton.icon(onPressed: _play, icon: const Icon(Icons.play_arrow_rounded), label: const Text('استمع')),
-      ),
-      const SizedBox(width: 10),
-      Expanded(
-        child: OutlinedButton(
-          onPressed: () async {
-            final r = await showModalBottomSheet<String>(
-              context: context,
-              builder: (c) => SafeArea(
-                child: ListView(shrinkWrap: true, children: [
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 6),
-                    child: Text('اختر القارئ',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontFamily: kUiFont, fontSize: 18, fontWeight: FontWeight.bold)),
-                  ),
-                  for (final x in quranReciters)
-                    ListTile(
-                      leading: Icon(x.$1 == _reciter ? Icons.radio_button_checked : Icons.radio_button_off,
-                          color: kGoldChip),
-                      title: Text(x.$2),
-                      onTap: () => Navigator.pop(c, x.$1),
-                    ),
-                ]),
-              ),
-            );
-            if (r == null) return;
-            setState(() => _reciter = r);
-            (await SharedPreferences.getInstance()).setString('quran_reciter', r);
-          },
-          child: Text(_name, maxLines: 1, overflow: TextOverflow.ellipsis),
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Row(children: [
+        Expanded(
+          child: Pulse(
+            child: FilledButton.icon(onPressed: _play, icon: const Icon(Icons.play_arrow_rounded), label: const Text('استمع')),
+          ),
         ),
-      ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton(
+            onPressed: () async {
+              final r = await showModalBottomSheet<String>(
+                context: context,
+                isScrollControlled: true,
+                builder: (c) => SafeArea(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * .75),
+                    child: ListView(shrinkWrap: true, children: [
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 6),
+                        child: Text('اختر القارئ',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontFamily: kUiFont, fontSize: 18, fontWeight: FontWeight.bold)),
+                      ),
+                      for (final x in quranReciters)
+                        ListTile(
+                          leading: Icon(x.$1 == _reciter ? Icons.radio_button_checked : Icons.radio_button_off,
+                              color: kGoldChip),
+                          title: Text(x.$2),
+                          onTap: () => Navigator.pop(c, x.$1),
+                        ),
+                    ]),
+                  ),
+                ),
+              );
+              if (r == null) return;
+              setState(() => _reciter = r);
+              (await SharedPreferences.getInstance()).setString('quran_reciter', r);
+            },
+            child: Text(_name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+      ]),
+      const SizedBox(height: 8),
+      Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
+        ChoiceChip(
+          label: const Text('يستمر بعد السورة'),
+          selected: _onward,
+          onSelected: (v) async {
+            setState(() => _onward = v);
+            (await SharedPreferences.getInstance()).setBool('quran_onward', v);
+          },
+        ),
+        for (final n in const [1, 3, 5, 10])
+          ChoiceChip(
+            label: Text(n == 1 ? 'مرة' : 'تكرار ${QuranData.digits(n)}'),
+            selected: _repeat == n,
+            onSelected: (_) async {
+              setState(() => _repeat = n);
+              (await SharedPreferences.getInstance()).setInt('quran_repeat', n);
+            },
+          ),
+      ]),
     ]);
   }
 }

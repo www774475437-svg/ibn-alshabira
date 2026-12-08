@@ -21,6 +21,7 @@ import 'accounts_screen.dart';
 import 'adhkar_screen.dart';
 import 'quran_screen.dart';
 import 'khatma_screen.dart';
+import 'hajuri_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'content_screens.dart';
 import 'extra_screens.dart';
@@ -71,6 +72,14 @@ class MoreTab extends StatelessWidget {
               onTap: () =>
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdhkarScreen())),
             ),
+            _BigCard(
+              icon: Icons.headphones_rounded,
+              title: 'دروس الشيخ يحيى الحجوري',
+              subtitle: 'شرح تفسير ابن كثير مسموعًا، سورة سورة',
+              color: const Color(0xFF6D4C9F),
+              onTap: () =>
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HajuriScreen())),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
               child: Row(children: [
@@ -112,10 +121,12 @@ class MoreTab extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
               child: Pulse(child: Material(
-                color: kGold.withValues(alpha: 0.16),
+                color: isCalm(context) ? (Theme.of(context).cardTheme.color ?? Colors.white) : kGold.withValues(alpha: 0.16),
+                elevation: isCalm(context) ? .6 : 0,
+                shadowColor: Colors.black26,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: kGold),
+                  borderRadius: BorderRadius.circular(isCalm(context) ? 20 : 14),
+                  side: isCalm(context) ? BorderSide.none : const BorderSide(color: kGold),
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
@@ -617,7 +628,51 @@ class _BigCard extends StatelessWidget {
       this.iconColor = kGold});
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => isCalm(context) ? _calm(context) : _coloured(context);
+
+  /// The calm look: one white card; the colour lives only in the icon's square.
+  Widget _calm(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tint = color == kGold ? const Color(0xFFB08A2E) : color;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+      child: Pulse(
+        child: DecoratedBox(
+          decoration: calmCard(context),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(24),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                child: Row(children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(color: tint.withValues(alpha: dark ? .22 : .13), borderRadius: BorderRadius.circular(15)),
+                    child: Icon(icon, color: dark ? Color.lerp(tint, Colors.white, .35) : tint, size: 26),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(title, style: const TextStyle(fontFamily: kUiFont, fontSize: 18, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 2),
+                      Text(subtitle,
+                          style: TextStyle(fontSize: 13.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    ]),
+                  ),
+                  Icon(Icons.chevron_left, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _coloured(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
         child: Pulse(
           child: DecoratedBox(
@@ -990,7 +1045,37 @@ class _MiniCard extends StatelessWidget {
   const _MiniCard({required this.icon, required this.title, required this.onTap});
 
   @override
-  Widget build(BuildContext context) => Pulse(child: Material(
+  Widget build(BuildContext context) => isCalm(context)
+      ? Pulse(
+          child: DecoratedBox(
+            decoration: calmCard(context, radius: 20),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  child: Row(children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: .12),
+                          borderRadius: BorderRadius.circular(10)),
+                      child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 20),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(title, style: const TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.w700, fontSize: 14.5)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        )
+      : Pulse(child: Material(
         color: kGold.withValues(alpha: .14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: kGold)),
         child: InkWell(

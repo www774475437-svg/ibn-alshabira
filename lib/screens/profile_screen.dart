@@ -884,10 +884,12 @@ class MyPageCard extends StatelessWidget {
                 child: Ink(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
+                    gradient: LinearGradient(
                       begin: Alignment.topRight,
                       end: Alignment.bottomLeft,
-                      colors: [Color(0xFF0E3B44), Color(0xFF1F5E3B)],
+                      colors: isCalm(context)
+                          ? [brandColor(context), Color.lerp(brandColor(context), const Color(0xFF8A5E24), .55)!]
+                          : const [Color(0xFF0E3B44), Color(0xFF1F5E3B)],
                     ),
                     border: Border.all(color: kGold),
                     borderRadius: BorderRadius.circular(22),

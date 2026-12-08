@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'notifications.dart';
+
 /// «الختمة»: one khatma in hand — its plan, how far the reader has come, the wird of
 /// every day — and the khatmas he has finished. Kept on the phone only.
 class Khatma extends ChangeNotifier {
@@ -24,6 +26,14 @@ class Khatma extends ChangeNotifier {
   int pausedDay = 0;
   List<Map<String, dynamic>> history = [];
 
+  /// Pages read on each day (day number → pages), for the week's sum and the run of days.
+  Map<String, int> log = {};
+
+  /// The daily reminder of the wird.
+  bool remind = false;
+  int remindHour = 20;
+  int remindMinute = 0;
+
   static int dayOf(DateTime t) => DateTime.utc(t.year, t.month, t.day).millisecondsSinceEpoch ~/ 86400000;
   static int get today => dayOf(DateTime.now());
 
@@ -44,6 +54,10 @@ class Khatma extends ChangeNotifier {
         paused = m['p'] == true;
         pausedDay = (m['pd'] as num?)?.toInt() ?? 0;
         history = [for (final e in (m['h'] as List? ?? [])) Map<String, dynamic>.from(e as Map)];
+        log = {for (final e in ((m['g'] as Map?) ?? {}).entries) '${e.key}': (e.value as num).toInt()};
+        remind = m['rm'] == true;
+        remindHour = (m['rh'] as num?)?.toInt() ?? 20;
+        remindMinute = (m['ri'] as num?)?.toInt() ?? 0;
       } catch (_) {}
     } else {
       // the old simple khatma of the mushaf settings becomes a full one
@@ -77,6 +91,10 @@ class Khatma extends ChangeNotifier {
           'p': paused,
           'pd': pausedDay,
           'h': history,
+          'g': log,
+          'rm': remind,
+          'rh': remindHour,
+          'ri': remindMinute,
         }));
   }
 
@@ -131,6 +149,51 @@ class Khatma extends ChangeNotifier {
     return late == 1 ? 'أنت متأخر يومًا واحدًا عن الختمة' : (late == 2 ? 'أنت متأخر يومين عن الختمة' : 'أنت متأخر $late أيام عن الختمة');
   }
 
+  void _logPages(int n) {
+    if (n <= 0) return;
+    final k = '$today';
+    log[k] = (log[k] ?? 0) + n;
+    // keep about two months
+    if (log.length > 70) {
+      final keys = log.keys.toList()..sort((a, b) => int.parse(a).compareTo(int.parse(b)));
+      for (final x in keys.take(log.length - 70)) {
+        log.remove(x);
+      }
+    }
+  }
+
+  /// Pages read in the last seven days.
+  int get weekPages {
+    var sum = 0;
+    for (var d = today - 6; d <= today; d++) {
+      sum += log['$d'] ?? 0;
+    }
+    return sum;
+  }
+
+  /// Days in a row with some reading, up to today (or yesterday, when today is not read yet).
+  int get streak {
+    var d = (log['$today'] ?? 0) > 0 ? today : today - 1;
+    var n = 0;
+    while ((log['$d'] ?? 0) > 0) {
+      n++;
+      d--;
+    }
+    return n;
+  }
+
+  /// The pages read on each of the last seven days, oldest first.
+  List<int> get lastWeek => [for (var d = today - 6; d <= today; d++) log['$d'] ?? 0];
+
+  Future<void> setReminder(bool on, {int? hour, int? minute}) async {
+    remind = on;
+    if (hour != null) remindHour = hour;
+    if (minute != null) remindMinute = minute;
+    _changed();
+    await AdhkarNotifications.set(4242, on && active, remindHour, remindMinute, 'ورد الختمة',
+        body: 'حان وقت ورد اليوم من «$name»، اقرأه في المصحف');
+  }
+
   void start({required String name, required int days, required int from, required bool loop}) {
     active = true;
     this.name = name.trim().isEmpty ? 'ختمتي' : name.trim();
@@ -147,6 +210,7 @@ class Khatma extends ChangeNotifier {
   void readPage(int page) {
     if (!active || paused || done) return;
     if (page == reached + 1 || (page > reached && page <= reached + 2)) {
+      _logPages(page - reached);
       reached = page;
       if (reached >= pages) _finish();
       _changed();
@@ -157,6 +221,7 @@ class Khatma extends ChangeNotifier {
   void markWird() {
     if (!active || done) return;
     final (_, b) = wirdOf(current);
+    _logPages(b - reached);
     reached = b;
     if (reached >= pages) _finish();
     _changed();

@@ -23,9 +23,16 @@ class ShareCardScreen extends StatefulWidget {
 
 class _ShareCardScreenState extends State<ShareCardScreen> {
   static const _perPage = 620;
-  late final List<List<(bool, String)>> _pages; // (isQuestion, paragraph)
-  late final List<GlobalKey> _keys;
+  late List<List<(bool, String)>> _pages; // (isQuestion, paragraph)
+  late List<GlobalKey> _keys;
   bool _busy = false;
+
+  /// How the answer is laid out: 'many' (numbered pictures), 'one' (all in one tall picture,
+  /// the letters never smaller) or 'two' (two balanced pictures).
+  String _split = 'many';
+
+  /// The frame: 'teal', 'brown' or 'night'.
+  String _frame = 'teal';
 
   /// Cuts a long paragraph at spaces so that nothing is dropped.
   static List<String> _pieces(String t) {
@@ -45,6 +52,10 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
   @override
   void initState() {
     super.initState();
+    _layout();
+  }
+
+  void _layout() {
     final f = widget.fatwa;
     final units = <(bool, String)>[
       for (final p in f.question.split('\n'))
@@ -52,11 +63,13 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
       for (final p in f.answer.split('\n'))
         for (final x in _pieces(p)) (false, x),
     ];
+    final total = units.fold<int>(0, (a, u) => a + u.$2.length);
+    final per = _split == 'one' ? 1 << 30 : (_split == 'two' ? (total / 2).ceil() + 1 : _perPage);
     // The whole question and answer, on as many numbered pictures as needed.
     final pages = <List<(bool, String)>>[[]];
     var size = 0;
     for (final u in units) {
-      if (size > 0 && size + u.$2.length > _perPage) {
+      if (size > 0 && size + u.$2.length > per && !(_split == 'two' && pages.length == 2)) {
         pages.add([]);
         size = 0;
       }
@@ -66,6 +79,15 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
     _pages = pages.where((p) => p.isNotEmpty).toList();
     _keys = [for (final _ in _pages) GlobalKey()];
   }
+
+  Widget _choice(String label, String value, String current, void Function(String) set) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: ChoiceChip(
+          label: Text(label),
+          selected: value == current,
+          onSelected: (_) => setState(() => set(value)),
+        ),
+      );
 
   Future<void> _share() async {
     if (_busy) return;
@@ -112,12 +134,34 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
         padding: const EdgeInsets.all(14),
         child: Column(
           children: [
-            if (n > 1)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Text('الجواب كامل في $n صور مرقّمة، لا يُحذف منه شيء.',
-                    style: const TextStyle(color: Colors.grey)),
-              ),
+            Wrap(alignment: WrapAlignment.center, runSpacing: 6, children: [
+              _choice('صور مرقّمة', 'many', _split, (v) {
+                _split = v;
+                _layout();
+              }),
+              _choice('صورة واحدة', 'one', _split, (v) {
+                _split = v;
+                _layout();
+              }),
+              _choice('صورتان', 'two', _split, (v) {
+                _split = v;
+                _layout();
+              }),
+            ]),
+            const SizedBox(height: 6),
+            Wrap(alignment: WrapAlignment.center, runSpacing: 6, children: [
+              _choice('فيروزي', 'teal', _frame, (v) => _frame = v),
+              _choice('بنّي هادئ', 'brown', _frame, (v) => _frame = v),
+              _choice('ليلي', 'night', _frame, (v) => _frame = v),
+            ]),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                  n > 1 ? 'الجواب كامل في $n صور مرقّمة، لا يُحذف منه شيء.' : 'الجواب كامل في صورة واحدة بخط واضح، لا يُحذف منه شيء.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.grey)),
+            ),
             for (var i = 0; i < n; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
@@ -130,6 +174,7 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
                     pages: n,
                     hasQuestion: f.question.isNotEmpty,
                     link: AppConfig.fatwaLink(f.id),
+                    frame: _frame,
                   ),
                 ),
               ),
@@ -146,8 +191,10 @@ class _Card extends StatelessWidget {
   final int page, pages;
   final bool hasQuestion;
   final String link;
+  final String frame;
   const _Card(
-      {required this.title,
+      {required this.frame,
+      required this.title,
       required this.parts,
       required this.page,
       required this.pages,
@@ -156,24 +203,31 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFF2B2416);
-    const body = TextStyle(fontFamily: 'Amiri', fontSize: 16.5, height: 1.9, color: ink);
+    final night = frame == 'night';
+    final ink = night ? const Color(0xFFF1EADB) : const Color(0xFF2B2416);
+    final paper = night ? const Color(0xFF14181D) : const Color(0xFFFBF6EA);
+    final edge = switch (frame) {
+      'brown' => const [Color(0xFF5E3F18), Color(0xFF8A5E24)],
+      'night' => const [Color(0xFF07090C), Color(0xFF1E2630)],
+      _ => const [kTealDark, kTeal],
+    };
+    final body = TextStyle(fontFamily: 'Amiri', fontSize: 16.5, height: 1.9, color: ink);
     final q = [for (final p in parts) if (p.$1) p.$2];
     final a = [for (final p in parts) if (!p.$1) p.$2];
     return Container(
       width: 360,
       padding: const EdgeInsets.all(12),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
-          colors: [kTealDark, kTeal],
+          colors: edge,
         ),
       ),
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         decoration: BoxDecoration(
-          color: const Color(0xFFFBF6EA),
+          color: paper,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: kGold, width: 1.5),
         ),
@@ -185,7 +239,7 @@ class _Card extends StatelessWidget {
               children: [
                 ClipOval(child: AppLogo(size: 20)),
                 const SizedBox(width: 6),
-                const Text('ابن الشابرة',
+                Text('ابن الشابرة',
                     style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 11, color: ink)),
                 const Spacer(),
                 if (pages > 1)
@@ -243,7 +297,7 @@ class _Card extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text('الشيخ قايد بن غانم الشابرة حفظه الله',
                       style: TextStyle(fontFamily: 'Amiri', fontWeight: FontWeight.bold, fontSize: 13, color: ink)),
                 ),

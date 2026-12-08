@@ -98,7 +98,8 @@ class DailyNotifications {
 
 /// Morning and evening adhkar reminders, each switched on by the user himself.
 class AdhkarNotifications {
-  static Future<void> set(int id, bool enabled, int hour, int minute, String title) async {
+  static Future<void> set(int id, bool enabled, int hour, int minute, String title,
+      {String body = 'افتح الأذكار في تطبيق «ابن الشابرة»'}) async {
     if (!DailyNotifications._ready) return;
     try {
       await DailyNotifications._plugin.cancel(id);
@@ -112,7 +113,7 @@ class AdhkarNotifications {
       await DailyNotifications._plugin.zonedSchedule(
         id,
         title,
-        'افتح الأذكار في تطبيق «ابن الشابرة»',
+        body,
         tz.TZDateTime.from(next, tz.UTC),
         const NotificationDetails(
           android: AndroidNotificationDetails(
