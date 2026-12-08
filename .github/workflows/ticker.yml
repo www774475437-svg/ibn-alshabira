@@ -1,0 +1,41 @@
+name: Ticker (keeps the Telegram jobs on time)
+# GitHub's own schedule runs our jobs only a few times a day. This job wakes them on time:
+# recordings and publishing every 5 minutes, channel posts every 30 minutes.
+# It runs for about 5½ hours, then starts itself again. No key is needed: the built-in
+# token may start other workflows by workflow_dispatch.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *' # a fallback in case the chain is ever broken
+concurrency:
+  group: ticker
+  cancel-in-progress: false
+permissions:
+  actions: write
+  contents: read
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Wake the jobs on time
+        run: |
+          busy() { gh run list -R "$REPO" -w "$1" --json status -q '[.[]|select(.status!="completed")]|length' 2>/dev/null || echo 1; }
+          end=$(( $(date +%s) + 330*60 ))
+          n=0
+          while [ "$(date +%s)" -lt "$end" ]; do
+            for w in audio.yml publish.yml; do
+              [ "$(busy $w)" = "0" ] && gh workflow run "$w" -R "$REPO" || true
+            done
+            if [ $((n % 6)) -eq 0 ] && [ "$(busy sync.yml)" = "0" ]; then
+              gh workflow run sync.yml -R "$REPO" || true
+            fi
+            n=$((n+1))
+            sleep 300
+          done
+      - name: Start again
+        if: always()
+        run: gh workflow run ticker.yml -R "$REPO" -r main || true
