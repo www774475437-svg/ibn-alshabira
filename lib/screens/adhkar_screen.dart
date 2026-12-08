@@ -275,6 +275,7 @@ class _CategoryScreenState extends State<_CategoryScreen> {
   @override
   Widget build(BuildContext context) {
     final items = widget.category.items;
+    if (widget.category.name.trim() == 'المقدمة') return _IntroScreen(items: items);
     return Scaffold(
       appBar: AppBar(title: Text(widget.category.name)),
       body: ListView.builder(
@@ -349,6 +350,118 @@ class _CategoryScreenState extends State<_CategoryScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// «المقدمة» of the book: one continuous piece, as written — not cut into cards and with no
+/// counters: an ornamented head, the words in large Amiri, the closing prayer in gold and the
+/// signature at the end, with one button to copy it all.
+class _IntroScreen extends StatelessWidget {
+  final List<_Dhikr> items;
+  const _IntroScreen({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final whole = items.map((d) => d.text.trim()).join('\n\n');
+    final lines = whole.split('\n');
+    final sign = lines.indexWhere((l) => l.trim().startsWith('كتبه'));
+    final body = sign < 0 ? lines : lines.sublist(0, sign);
+    final tail = sign < 0 ? <String>[] : lines.sublist(sign);
+    const gold = Color(0xFFB08A2E);
+    final text = TextStyle(fontFamily: 'Amiri', fontSize: 21, height: 2.15, color: ink);
+    return Scaffold(
+      appBar: AppBar(title: const Text('المقدمة')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 120),
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: kGold.withValues(alpha: .55), width: 1.2),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .3 : .06), blurRadius: 18, offset: const Offset(0, 6))],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              // the ornamented head
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: [brandColor(context), Color.lerp(brandColor(context), Colors.black, .25)!],
+                  ),
+                ),
+                child: Column(children: [
+                  const Icon(Icons.menu_book_rounded, color: kGold, size: 34),
+                  const SizedBox(height: 8),
+                  const Text('مقدمة «مختصر الأذكار»',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontFamily: 'Amiri', fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                  const SizedBox(height: 10),
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Container(width: 46, height: 1.4, color: kGold.withValues(alpha: .8)),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8),
+                      child: Icon(Icons.circle, size: 7, color: kGold),
+                    ),
+                    Container(width: 46, height: 1.4, color: kGold.withValues(alpha: .8)),
+                  ]),
+                  const SizedBox(height: 8),
+                  const Text('للشيخ قايد بن غانم الشابرة حفظه الله',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontFamily: 'Amiri', fontSize: 16, color: Color(0xFFF1E3BC))),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final l in body)
+                    if (l.trim().isEmpty)
+                      const SizedBox(height: 10)
+                    else
+                      Text(l.trim(),
+                          textAlign: TextAlign.justify,
+                          style: l.trim().startsWith('أسأل الله')
+                              ? text.copyWith(color: gold, fontWeight: FontWeight.bold)
+                              : text),
+                ]),
+              ),
+              if (tail.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    for (final l in tail)
+                      if (l.trim().isNotEmpty)
+                        Text(l.trim(),
+                            style: l.trim().startsWith('كتبه')
+                                ? TextStyle(fontFamily: 'Amiri', fontSize: 16, color: ink.withValues(alpha: .6))
+                                : (l.contains('1448') || l.contains('١٤٤٨')
+                                    ? TextStyle(fontFamily: 'Amiri', fontSize: 15, color: ink.withValues(alpha: .55))
+                                    : TextStyle(fontFamily: 'Amiri', fontSize: 20, fontWeight: FontWeight.bold, color: gold))),
+                  ]),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: Pulse(
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: whole));
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نُسخت المقدمة')));
+                },
+                icon: const Icon(Icons.copy_rounded),
+                label: const Text('نسخ المقدمة'),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

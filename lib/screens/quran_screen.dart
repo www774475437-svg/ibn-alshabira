@@ -7,6 +7,9 @@ import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/khatma.dart';
+import 'khatma_screen.dart';
+
 import '../services/audio_center.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -191,7 +194,10 @@ class QuranMarks extends ChangeNotifier {
 class QuranScreen extends StatefulWidget {
   /// Open at the page of this verse (global index) instead of the last page read.
   final int? openAt;
-  const QuranScreen({super.key, this.openAt});
+
+  /// Open at this page (the khatma's wird).
+  final int? openPage;
+  const QuranScreen({super.key, this.openAt, this.openPage});
 
   @override
   State<QuranScreen> createState() => _QuranScreenState();
@@ -203,8 +209,6 @@ class _QuranScreenState extends State<QuranScreen> {
   int _page = 1;
   bool _full = false; // reading only: bars hidden
   bool _night = false; // dark page
-  int _khatmaStart = 0; // page the current khatma began at (0 = none)
-  int _khatmaDays = 30;
 
   @override
   void initState() {
@@ -215,17 +219,18 @@ class _QuranScreenState extends State<QuranScreen> {
   Future<void> _init() async {
     final q = await QuranData.load();
     await QuranMarks.instance.load();
+    await Khatma.instance.load();
     final p = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
       _q = q;
-      _page = widget.openAt != null
-          ? q.pageOf(widget.openAt!)
-          : (p.getInt('quranPage') ?? 1).clamp(1, QuranData.pages);
+      _page = widget.openPage != null
+          ? widget.openPage!.clamp(1, QuranData.pages)
+          : widget.openAt != null
+              ? q.pageOf(widget.openAt!)
+              : (p.getInt('quranPage') ?? 1).clamp(1, QuranData.pages);
       _pages = PageController(initialPage: _page - 1);
       _night = p.getBool('quranNight') ?? false;
-      _khatmaStart = p.getInt('khatmaStart') ?? 0;
-      _khatmaDays = p.getInt('khatmaDays') ?? 30;
     });
   }
 
@@ -276,8 +281,6 @@ class _QuranScreenState extends State<QuranScreen> {
             setS(() {});
             final p = await SharedPreferences.getInstance();
             p.setBool('quranNight', _night);
-            p.setInt('khatmaStart', _khatmaStart);
-            p.setInt('khatmaDays', _khatmaDays);
           }
 
           return SafeArea(
@@ -295,28 +298,16 @@ class _QuranScreenState extends State<QuranScreen> {
                   value: _night,
                   onChanged: (v) => save(() => _night = v),
                 ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.flag_outlined),
-                  title: const Text('ختمة'),
-                  subtitle: Text(_khatmaStart == 0
-                      ? 'حدّد مدة، فيظهر لك وِرد اليوم من الصفحات'
-                      : 'بدأت من صفحة ${QuranData.digits(_khatmaStart)}'),
-                  value: _khatmaStart != 0,
-                  onChanged: (v) => save(() => _khatmaStart = v ? _page : 0),
+                ListTile(
+                  leading: const Icon(Icons.flag_outlined),
+                  title: const Text('الختمة'),
+                  subtitle: const Text('خطة يومية، وورد كل يوم، وتتقدّم وأنت تقرأ'),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KhatmaScreen()));
+                  },
                 ),
-                if (_khatmaStart != 0)
-                  ListTile(
-                    leading: const Icon(Icons.date_range_outlined),
-                    title: const Text('مدة الختمة'),
-                    trailing: DropdownButton<int>(
-                      value: const [7, 10, 15, 30, 60, 90].contains(_khatmaDays) ? _khatmaDays : 30,
-                      underline: const SizedBox(),
-                      items: [
-                        for (final d in const [7, 10, 15, 30, 60, 90]) DropdownMenuItem(value: d, child: Text('$d يوماً')),
-                      ],
-                      onChanged: (d) => save(() => _khatmaDays = d ?? 30),
-                    ),
-                  ),
                 ListTile(
                   leading: const Icon(Icons.fullscreen),
                   title: const Text('القراءة فقط'),
@@ -334,13 +325,17 @@ class _QuranScreenState extends State<QuranScreen> {
     );
   }
 
-  /// Pages left in the khatma and how many a day.
+  /// The khatma's word under the page: today's wird and what is left.
   String? get _khatmaText {
-    if (_khatmaStart == 0) return null;
-    final left = QuranData.pages - _page;
-    if (left <= 0) return 'أتممت الختمة، تقبّل الله منك';
-    final perDay = ((QuranData.pages - _khatmaStart + 1) / _khatmaDays).ceil();
-    return 'الختمة: بقي ${QuranData.digits(left)} صفحة · وِردك ${QuranData.digits(perDay)} صفحة في اليوم';
+    final k = Khatma.instance;
+    if (!k.active) return null;
+    if (k.done) return 'أتممت الختمة، تقبّل الله منك';
+    if (k.days <= 0) return 'الختمة: بقي ${QuranData.digits(k.left)} صفحة';
+    final (_, b) = k.wirdOf(k.current);
+    final toGo = (b - _page + 1);
+    return toGo > 0 && _page >= k.nextPage - 1
+        ? 'ورد اليوم: بقي ${QuranData.digits(toGo)} ${toGo <= 10 ? 'صفحات' : 'صفحة'} إلى صفحة ${QuranData.digits(b)}'
+        : 'الختمة: ${k.statusText}';
   }
 
   Future<void> _askPage() async {
@@ -414,6 +409,7 @@ class _QuranScreenState extends State<QuranScreen> {
               itemCount: QuranData.pages,
               onPageChanged: (i) async {
                 setState(() => _page = i + 1);
+                Khatma.instance.readPage(i + 1);
                 final p = await SharedPreferences.getInstance();
                 p.setInt('quranPage', i + 1);
               },
@@ -425,12 +421,14 @@ class _QuranScreenState extends State<QuranScreen> {
             ),
           ),
           if (!_full && khatma != null)
-            Container(
+            GestureDetector(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KhatmaScreen())),
+              child: Container(
               width: double.infinity,
               color: kGold.withValues(alpha: 0.16),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
               child: Text(khatma, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5)),
-            ),
+            )),
           // The foot of the page: its number and the hizb, inside a gold frame.
           InkWell(
             onTap: _askPage,

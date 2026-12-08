@@ -189,7 +189,7 @@ class _PrayerSkyCardState extends State<PrayerSkyCard> {
           final next = pr.next(now: now);
           final h = Hijri.from(now);
           const white = Colors.white;
-          return GestureDetector(
+          return Pulse(child: GestureDetector(
             onTap: widget.onTap,
             child: SkyBackground(
               sky: SkyPalette.at(now, times),
@@ -257,7 +257,7 @@ class _PrayerSkyCardState extends State<PrayerSkyCard> {
                       ]),
               ),
             ),
-          );
+          ));
         },
       );
 }

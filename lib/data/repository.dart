@@ -61,7 +61,7 @@ class Repository extends ChangeNotifier {
   double readingScale = 1.0;
 
   /// Color theme: 'green' (green & gold), 'black' (black & gold), 'paper'.
-  String palette = 'teal';
+  String palette = 'tibyan';
 
   /// Answers opened, per month: {'2026-11': {'id1', 'id2'}}.
   Map<String, Set<String>> readLog = {};
@@ -206,7 +206,15 @@ class Repository extends ChangeNotifier {
     fontFamily = prefs.getString('fontFamily') ?? 'Amiri';
     readingScale = prefs.getDouble('readingScale') ?? 1.0;
     readLater = (prefs.getStringList('readLater') ?? []).toSet();
-    palette = prefs.getString('palette') ?? 'teal';
+    palette = prefs.getString('palette') ?? 'tibyan';
+    // 4.11: the new calm look becomes the default for everyone still on the old default.
+    if (!(prefs.getBool('look411') ?? false)) {
+      if (palette == 'teal') {
+        palette = 'tibyan';
+        prefs.setString('palette', palette);
+      }
+      prefs.setBool('look411', true);
+    }
     try {
       final raw = jsonDecode(prefs.getString('readLog') ?? '{}') as Map<String, dynamic>;
       readLog = raw.map((k, v) => MapEntry(k, (v as List).map((e) => '$e').toSet()));
@@ -911,6 +919,7 @@ class Repository extends ChangeNotifier {
           .map((k, v) => MapEntry(k, (v as List).map((e) => '$e').toSet()));
       fontFamily = (m['fontFamily'] ?? fontFamily) as String;
       palette = (m['palette'] ?? palette) as String;
+      if (palette == 'teal') palette = 'tibyan';
       fontScale = ((m['fontScale'] ?? fontScale) as num).toDouble();
       readingScale = ((m['readingScale'] ?? readingScale) as num).toDouble();
       mergePersonal(m['myBenefits'] as List?, m['audioMarks'] as List?);

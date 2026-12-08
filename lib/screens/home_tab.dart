@@ -136,7 +136,7 @@ class _HomeTabState extends State<HomeTab> {
                 borderRadius: BorderRadius.circular(16),
                 clipBehavior: Clip.antiAlias,
                 elevation: 2,
-                child: Ink(
+                child: Pulse(child: Ink(
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topRight,
@@ -178,7 +178,7 @@ class _HomeTabState extends State<HomeTab> {
                       ),
                     ),
                   ),
-                ),
+                )),
               ),
             ),
           ),
@@ -390,7 +390,7 @@ class _HomeTabState extends State<HomeTab> {
             PositionedDirectional(
               bottom: 16,
               start: 16,
-              child: Material(
+              child: Pulse(child: Material(
                 color: brandColor(context),
                 shape: const CircleBorder(side: BorderSide(color: kGold, width: 1.5)),
                 elevation: 4,
@@ -403,7 +403,7 @@ class _HomeTabState extends State<HomeTab> {
                     child: Icon(Icons.keyboard_arrow_up, color: kGold, size: 28),
                   ),
                 ),
-              ),
+              )),
             ),
         ],
       ),
@@ -477,7 +477,7 @@ class _Header extends StatelessWidget {
               Text('أجوبة، ومقالات، وكتب، وصوتيات، ومرئيات، مرتّبة على الأبواب مع إمكانية البحث.',
                   style: TextStyle(color: soft, fontSize: 15, height: 1.7)),
               const SizedBox(height: 18),
-              Material(
+              Pulse(child: Material(
                 color: dark ? const Color(0xFF1E1E1E) : Colors.white,
                 elevation: 3,
                 shadowColor: Colors.black26,
@@ -510,7 +510,7 @@ class _Header extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
+              )),
             ],
           ),
         ),
@@ -600,7 +600,7 @@ class _CloudSections extends StatelessWidget {
                   final s = cloud.tracks[i];
                   return SizedBox(
                     width: 190,
-                    child: Card(
+                    child: Pulse(child: Card(
                       margin: EdgeInsets.zero,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(18),
@@ -626,7 +626,7 @@ class _CloudSections extends StatelessWidget {
                           ),
                         ),
                       ),
-                    ),
+                    )),
                   );
                 },
               ),
@@ -645,7 +645,7 @@ class _CloudSections extends StatelessWidget {
                   final s = cloud.plainSeries[i];
                   return SizedBox(
                     width: 190,
-                    child: Card(
+                    child: Pulse(child: Card(
                       margin: EdgeInsets.zero,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(18),
@@ -671,7 +671,7 @@ class _CloudSections extends StatelessWidget {
                           ),
                         ),
                       ),
-                    ),
+                    )),
                   );
                 },
               ),
@@ -711,7 +711,7 @@ class _FatwaOfDay extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
-      child: Material(
+      child: Pulse(child: Material(
         color: kGold.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
@@ -739,7 +739,7 @@ class _FatwaOfDay extends StatelessWidget {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }
@@ -883,7 +883,7 @@ class _ChapterStrip extends StatelessWidget {
           itemCount: repo.chapters.length,
           itemBuilder: (context, i) {
             final c = repo.chapters[i];
-            return InkWell(
+            return Pulse(child: InkWell(
               borderRadius: BorderRadius.circular(16),
               onTap: () =>
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChapterScreen(chapter: c))),
@@ -912,7 +912,7 @@ class _ChapterStrip extends StatelessWidget {
                   ],
                 ),
               ),
-            );
+            ));
           },
       ),
     );
@@ -940,7 +940,7 @@ class _DailyVerse extends StatelessWidget {
           final (s, v) = q.at(i);
           return Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-            child: Card(
+            child: Pulse(child: Card(
               margin: EdgeInsets.zero,
               child: InkWell(
                 borderRadius: BorderRadius.circular(18),
@@ -967,7 +967,7 @@ class _DailyVerse extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
+            )),
           );
         },
       );
@@ -1079,7 +1079,7 @@ class _ScholarRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        child: Card(
+        child: Pulse(child: Card(
           margin: EdgeInsets.zero,
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
@@ -1105,7 +1105,7 @@ class _ScholarRow extends StatelessWidget {
               ),
             ),
           ),
-        ),
+        )),
       );
 }
 

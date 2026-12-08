@@ -116,7 +116,7 @@ class _BookCard extends StatelessWidget {
       future: kIsWeb ? Future.value(null) : BooksStore.cachedFile(book),
       builder: (context, snap) {
         final saved = snap.data != null;
-        return InkWell(
+        return Pulse(child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(14),
           child: Column(
@@ -174,7 +174,7 @@ class _BookCard extends StatelessWidget {
               if (!kIsWeb) _BookProgress(bookId: book.id),
             ],
           ),
-        );
+        ));
       },
     );
   }
@@ -237,7 +237,7 @@ class _RecommendedBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-      child: Material(
+      child: Pulse(child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
@@ -298,7 +298,7 @@ class _RecommendedBanner extends StatelessWidget {
             ]),
           ),
         ),
-      ),
+      )),
     );
   }
 }

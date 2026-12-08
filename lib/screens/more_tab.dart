@@ -20,6 +20,7 @@ import 'account_screens.dart';
 import 'accounts_screen.dart';
 import 'adhkar_screen.dart';
 import 'quran_screen.dart';
+import 'khatma_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'content_screens.dart';
 import 'extra_screens.dart';
@@ -57,6 +58,7 @@ class MoreTab extends StatelessWidget {
               onTap: () =>
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuranScreen())),
             ),
+            const KhatmaCard(),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
               child: PrayerSkyCard(onTap: () => openPrayer(context)),
@@ -109,7 +111,7 @@ class MoreTab extends StatelessWidget {
             // A small gold strip: channels and accounts of the sheikh and of those the staff add.
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Material(
+              child: Pulse(child: Material(
                 color: kGold.withValues(alpha: 0.16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -134,7 +136,7 @@ class MoreTab extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
+              )),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -362,8 +364,9 @@ class MoreTab extends StatelessWidget {
                 trailing: DropdownButton<String>(
                   value: repo.palette,
                   underline: const SizedBox(),
-                  onChanged: (p) => repo.setPalette(p ?? 'teal'),
+                  onChanged: (p) => repo.setPalette(p ?? 'tibyan'),
                   items: const [
+                    DropdownMenuItem(value: 'tibyan', child: Text('هادئ (الجديد)')),
                     DropdownMenuItem(value: 'teal', child: Text('فيروزي وذهبي')),
                     DropdownMenuItem(value: 'green', child: Text('أخضر وذهبي')),
                     DropdownMenuItem(value: 'black', child: Text('أسود وذهبي')),
@@ -615,12 +618,18 @@ class _BigCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-        child: Material(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+        child: Pulse(
+          child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [BoxShadow(color: color.withValues(alpha: .28), blurRadius: 16, offset: const Offset(0, 6))],
+          ),
+          child: Material(
           color: color,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(24),
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(24),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
@@ -647,6 +656,8 @@ class _BigCard extends StatelessWidget {
                 ],
               ),
             ),
+          ),
+        ),
           ),
         ),
       );
@@ -773,36 +784,60 @@ class _Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 18, 24, 6),
-        child: Text(text, style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
+        padding: const EdgeInsets.fromLTRB(26, 20, 26, 8),
+        child: Text(text,
+            style: TextStyle(
+                fontFamily: kUiFont,
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFB9AE96) : const Color(0xFF8C8577))),
       );
 }
 
+/// One white rounded group, its rows parted by thin lines, as in «تبيان القرآن».
 class _Section extends StatelessWidget {
   final List<Widget> children;
   const _Section({required this.children});
 
   @override
-  Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.symmetric(horizontal: 12),
-        clipBehavior: Clip.antiAlias,
-        child: Column(children: children),
-      );
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final items = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      items.add(children[i]);
+      if (i < children.length - 1) {
+        items.add(Divider(height: 1, thickness: .6, indent: 62, endIndent: 16, color: dark ? Colors.white10 : const Color(0x14000000)));
+      }
+    }
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .25 : .04), blurRadius: 14, offset: const Offset(0, 4))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(type: MaterialType.transparency, child: Column(children: items)),
+    );
+  }
 }
 
+/// A soft tinted square holding the row's mark, one family for every row.
 class _IconBox extends StatelessWidget {
   final IconData icon;
   const _IconBox(this.icon);
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: brandColor(context),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(icon, color: kGold, size: 20),
-      );
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme.primary;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(color: c.withValues(alpha: dark ? .18 : .12), borderRadius: BorderRadius.circular(10)),
+      child: Icon(icon, color: c, size: 20),
+    );
+  }
 }
 
 
@@ -955,7 +990,7 @@ class _MiniCard extends StatelessWidget {
   const _MiniCard({required this.icon, required this.title, required this.onTap});
 
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) => Pulse(child: Material(
         color: kGold.withValues(alpha: .14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: kGold)),
         child: InkWell(
@@ -972,5 +1007,5 @@ class _MiniCard extends StatelessWidget {
             ]),
           ),
         ),
-      );
+      ));
 }

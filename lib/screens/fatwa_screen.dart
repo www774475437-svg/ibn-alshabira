@@ -122,7 +122,7 @@ class _FatwaScreenState extends State<FatwaScreen> {
     final t = buildTheme(
       pageMode == 'night' ? Brightness.dark : Brightness.light,
       repo.fontFamily,
-      pageMode == 'paper' ? 'paper' : 'teal',
+      pageMode == 'paper' ? 'paper' : repo.palette,
     );
     return Theme(data: t, child: ColoredBox(color: t.scaffoldBackgroundColor, child: child));
   }

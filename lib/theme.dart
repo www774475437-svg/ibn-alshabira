@@ -34,7 +34,9 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
   if (palette == 'paper') brightness = Brightness.light;
   final dark = brightness == Brightness.dark;
   final paper = palette == 'paper';
+  final calm = palette == 'tibyan';
   final teal = palette == 'teal';
+  if (calm) return _calmTheme(dark, fontFamily);
 
   final brand = paper ? const Color(0xFF6B5326) : (teal ? kTealDark : kGreen);
   final accent = dark ? kGold : (teal ? kTeal : brand);
@@ -209,6 +211,217 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
       TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
     }),
   );
+}
+
+/// «هادئ»: the look of «تبيان القرآن» — the soft grey page of the phone's settings,
+/// white rounded groups with no lines, a warm brown accent and gold.
+const kCalmBrown = Color(0xFF8A5E24);
+const kCalmBrownDark = Color(0xFF5E3F18);
+const kCalmLight = Color(0xFFD2B27A);
+
+ThemeData _calmTheme(bool dark, String fontFamily) {
+  final b = dark ? Brightness.dark : Brightness.light;
+  final bg = dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
+  final cardColor = dark ? const Color(0xFF1C1C1E) : Colors.white;
+  final ink = dark ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14);
+  final accent = dark ? kCalmLight : kCalmBrown;
+  final line = dark ? const Color(0xFF2C2C2E) : const Color(0x14000000);
+  final ui = TextStyle(fontFamily: kUiFont, color: ink);
+  final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF8A7A5E), brightness: b).copyWith(
+    primary: accent,
+    secondary: kGold,
+    surface: bg,
+    onSurface: ink,
+    surfaceContainerLowest: cardColor,
+    surfaceContainerLow: cardColor,
+    surfaceContainer: dark ? const Color(0xFF111113) : const Color(0xFFEFEFF4),
+    surfaceContainerHigh: dark ? const Color(0xFF17171A) : const Color(0xFFEAEAEF),
+    surfaceContainerHighest: dark ? const Color(0xFF1E1E22) : const Color(0xFFE4E4EA),
+    primaryContainer: accent.withValues(alpha: dark ? .30 : .16),
+    onPrimaryContainer: dark ? Colors.white : const Color(0xFF2A2318),
+    secondaryContainer: accent.withValues(alpha: dark ? .26 : .14),
+    onSecondaryContainer: dark ? Colors.white : const Color(0xFF2A2318),
+    outline: dark ? const Color(0xFF6C6C70) : const Color(0xFF8E8E93),
+    outlineVariant: dark ? const Color(0xFF3A3A3C) : const Color(0xFFD1D1D6),
+    onSurfaceVariant: dark ? const Color(0xFFB9B9BE) : const Color(0xFF5C5C61),
+  );
+  return ThemeData(
+    useMaterial3: true,
+    fontFamily: fontFamily.isEmpty ? null : fontFamily,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: bg,
+    extensions: [BrandColors(brand: dark ? const Color(0xFF2A2218) : kCalmBrownDark)],
+    appBarTheme: AppBarTheme(
+      centerTitle: false,
+      backgroundColor: bg,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: ink,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      titleTextStyle: ui.copyWith(fontSize: 22, fontWeight: FontWeight.w800),
+      toolbarTextStyle: ui,
+      iconTheme: IconThemeData(color: ink),
+      actionsIconTheme: IconThemeData(color: ink.withValues(alpha: .86)),
+    ),
+    cardTheme: CardThemeData(
+      elevation: 0,
+      color: cardColor,
+      surfaceTintColor: Colors.transparent,
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: dark ? const Color(0xF02C2C2E) : const Color(0xF7FFFFFF),
+      surfaceTintColor: Colors.transparent,
+      elevation: 12,
+      shadowColor: Colors.black.withValues(alpha: .22),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      textStyle: ui.copyWith(fontSize: 15.5, fontWeight: FontWeight.w600),
+      menuPadding: const EdgeInsets.symmetric(vertical: 8),
+    ),
+    dialogTheme: DialogThemeData(
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: dark ? const Color(0xFF1C1C1E) : Colors.white,
+      titleTextStyle: ui.copyWith(fontSize: 20, fontWeight: FontWeight.w800),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: dark ? const Color(0xFF1C1C1E) : bg,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
+    ),
+    listTileTheme: ListTileThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      iconColor: accent,
+      titleTextStyle: ui.copyWith(fontSize: 15.5, fontWeight: FontWeight.w600),
+      subtitleTextStyle: ui.copyWith(fontSize: 12.5, color: ink.withValues(alpha: .6)),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: cardColor,
+      selectedColor: accent.withValues(alpha: dark ? .24 : .14),
+      labelStyle: ui.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+      shape: StadiumBorder(side: BorderSide(color: line)),
+      side: BorderSide(color: line),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: cardColor,
+      hintStyle: ui.copyWith(color: ink.withValues(alpha: .45)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: accent, width: 1.6)),
+    ),
+    dividerTheme: DividerThemeData(color: line, space: 1, thickness: .6),
+    tabBarTheme: TabBarThemeData(
+      labelStyle: ui.copyWith(fontSize: 15, fontWeight: FontWeight.w800),
+      unselectedLabelStyle: ui.copyWith(fontSize: 15, fontWeight: FontWeight.w500),
+      labelColor: accent,
+      unselectedLabelColor: ink.withValues(alpha: .55),
+      indicatorColor: accent,
+      dividerColor: Colors.transparent,
+      indicatorSize: TabBarIndicatorSize.label,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: cardColor,
+      indicatorColor: accent.withValues(alpha: .16),
+      elevation: 3,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: const StadiumBorder(),
+        minimumSize: const Size(64, 50),
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        elevation: 0,
+        backgroundColor: dark ? const Color(0xFFF2F2F2).withValues(alpha: .94) : const Color(0xFF1F1B14).withValues(alpha: .92),
+        foregroundColor: dark ? Colors.black : Colors.white,
+        textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 15.5, fontWeight: FontWeight.w800),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        shape: const StadiumBorder(),
+        minimumSize: const Size(64, 50),
+        elevation: 1.5,
+        shadowColor: Colors.black.withValues(alpha: .2),
+        backgroundColor: dark ? Colors.white.withValues(alpha: .12) : Colors.white,
+        foregroundColor: accent,
+        textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 15.5, fontWeight: FontWeight.w800),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        shape: const StadiumBorder(),
+        minimumSize: const Size(64, 48),
+        backgroundColor: dark ? Colors.white.withValues(alpha: .08) : Colors.white,
+        foregroundColor: dark ? Colors.white : const Color(0xFF2A2318),
+        side: BorderSide(color: dark ? Colors.white12 : const Color(0x1F000000)),
+        textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 15.5, fontWeight: FontWeight.w700),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: accent,
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 15, fontWeight: FontWeight.w700),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: ink)),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: dark ? kCalmLight : kCalmBrown,
+      foregroundColor: dark ? Colors.black : Colors.white,
+      shape: const CircleBorder(),
+      elevation: 4,
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: const WidgetStatePropertyAll(Colors.white),
+      trackColor: WidgetStateProperty.resolveWith(
+          (st) => st.contains(WidgetState.selected) ? accent : (dark ? Colors.white24 : const Color(0xFFE3E3E8))),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: dark ? const Color(0xFF2C2C2E) : const Color(0xFF2A2318),
+      contentTextStyle: const TextStyle(fontFamily: kUiFont, color: Colors.white, fontSize: 15),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    }),
+  );
+}
+
+/// The beat of a button under the finger, as in «تبيان القرآن» and «منتقيات الشعر»:
+/// it sinks a little, then springs back.
+class Pulse extends StatefulWidget {
+  final Widget child;
+  final double low;
+  const Pulse({super.key, required this.child, this.low = 0.96});
+  @override
+  State<Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<Pulse> {
+  bool _down = false;
+  void _set(bool v) {
+    if (mounted && _down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => _set(true),
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false),
+        child: AnimatedScale(
+          scale: _down ? widget.low : 1,
+          duration: Duration(milliseconds: _down ? 90 : 460),
+          curve: _down ? Curves.easeOut : Curves.elasticOut,
+          child: widget.child,
+        ),
+      );
 }
 
 /// The dark brand colour of the palette, for the coloured cards (gold on it).
