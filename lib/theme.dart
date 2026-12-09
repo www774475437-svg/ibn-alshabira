@@ -456,3 +456,140 @@ BoxDecoration calmCard(BuildContext context, {double radius = 24}) {
 
 /// Kept for older call sites.
 Color headerColor(BuildContext context, String palette) => brandColor(context);
+
+/// Soft, harmonious colours for the small icon squares (as in «تبيان القرآن»):
+/// muted, never loud, all of the same lightness.
+class Tint {
+  static const brown = Color(0xFF9A6B34);
+  static const green = Color(0xFF4F8A68);
+  static const blue = Color(0xFF527BA6);
+  static const purple = Color(0xFF7A64A6);
+  static const teal = Color(0xFF3E8A87);
+  static const rose = Color(0xFFB0626E);
+  static const orange = Color(0xFFC0813F);
+  static const gray = Color(0xFF7C7F86);
+}
+
+/// The small rounded icon square of the calm look.
+class SoftIcon extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final double size;
+  const SoftIcon(this.icon, this.color, {super.key, this.size = 40});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(size * .3),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color.lerp(color, Colors.white, .12)!, color],
+          ),
+        ),
+        child: Icon(icon, color: Colors.white, size: size * .55),
+      );
+}
+
+/// One white rounded row: icon square, title, a grey line under it, and «›».
+class SoftTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+  final EdgeInsetsGeometry margin;
+  const SoftTile({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.subtitle,
+    this.onTap,
+    this.trailing,
+    this.margin = const EdgeInsets.fromLTRB(16, 6, 16, 6),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = Theme.of(context).colorScheme.onSurface;
+    return Padding(
+      padding: margin,
+      child: Pulse(
+        low: .97,
+        child: Material(
+          color: Theme.of(context).cardTheme.color ?? Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(children: [
+                SoftIcon(icon, color),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontFamily: kUiFont, fontSize: 16, fontWeight: FontWeight.w700, color: ink, height: 1.35)),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(subtitle!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontFamily: kUiFont, fontSize: 13, color: ink.withValues(alpha: .55))),
+                    ],
+                  ]),
+                ),
+                const SizedBox(width: 8),
+                trailing ?? Icon(Icons.chevron_left_rounded, color: ink.withValues(alpha: .3), size: 24),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The heading of a section: plain and bold, with «الكل» on the other side.
+class SoftHeader extends StatelessWidget {
+  final String text;
+  final String? action;
+  final VoidCallback? onAction;
+  final EdgeInsetsGeometry padding;
+  const SoftHeader(this.text,
+      {super.key, this.action, this.onAction, this.padding = const EdgeInsets.fromLTRB(20, 24, 12, 6)});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: padding,
+        child: Row(children: [
+          Expanded(
+            child: Text(text,
+                style: TextStyle(
+                    fontFamily: kUiFont,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: Theme.of(context).colorScheme.onSurface)),
+          ),
+          if (action != null)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              child: Text(action!),
+            ),
+        ]),
+      );
+}
+
+/// Room under a page for the floating glass bar, so its last lines pass
+/// under the bar and can still be read.
+double barRoom(BuildContext context) => MediaQuery.paddingOf(context).bottom;

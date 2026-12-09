@@ -161,7 +161,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
             case 'saved':
               return (Icons.bookmark_border_rounded, Icons.bookmark_rounded, 'المحفوظات', 0);
             case 'ask':
-              return (Icons.contact_support_outlined, Icons.contact_support_rounded, 'اسأل', cloud.unseenReplies);
+              return (Icons.contact_support_outlined, Icons.contact_support_rounded, 'اسأل الشيخ', cloud.unseenReplies);
             case 'admin':
               return (Icons.admin_panel_settings_outlined, Icons.admin_panel_settings, 'الإدارة', cloud.newQuestions);
             case 'scholars':
@@ -201,28 +201,28 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
         final bottom = MediaQuery.paddingOf(context).bottom;
         const barH = 66.0;
         final from = ids.indexOf(_from) < 0 ? index : ids.indexOf(_from);
+        final mq = MediaQuery.of(context);
+        final room = keyboard ? 0.0 : barH + 18 + bottom;
         return Scaffold(
           body: Stack(children: [
+            // The pages run under the glass bar (as in the phone's own apps);
+            // their lists end with room for it, so nothing is cut.
             Positioned.fill(
               child: NotificationListener<ScrollNotification>(
                 onNotification: _onScroll,
-                child: AnimatedPadding(
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOut,
-                  // pages end above the bar, so it never covers their last lines
-                  padding: EdgeInsets.only(bottom: keyboard ? 0 : barH + 14 + bottom),
-                  child: Column(children: [
-                    Expanded(
-                      child: IndexedStack(
-                        index: index,
-                        children: [for (final id in ids) KeyedSubtree(key: ValueKey(id), child: page(id))],
-                      ),
-                    ),
-                    const _OfflineBar(),
-                  ]),
+                child: MediaQuery(
+                  data: mq.copyWith(
+                    padding: mq.padding.copyWith(bottom: room),
+                    viewPadding: mq.viewPadding.copyWith(bottom: room),
+                  ),
+                  child: IndexedStack(
+                    index: index,
+                    children: [for (final id in ids) KeyedSubtree(key: ValueKey(id), child: page(id))],
+                  ),
                 ),
               ),
             ),
+            Positioned(left: 0, right: 0, bottom: keyboard ? 0 : room, child: const _OfflineBar()),
             Positioned(
               left: 12,
               right: 12,
@@ -329,7 +329,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
         height: pillH * squash,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: Pal.soft(context),
+            color: Pal.dark(context) ? Colors.white.withValues(alpha: .13) : Colors.black.withValues(alpha: .065),
             borderRadius: BorderRadius.circular(32),
             boxShadow: [
               BoxShadow(color: Pal.accent(context).withValues(alpha: 0.18 * math.sin(math.pi * t)), blurRadius: 16)
@@ -370,17 +370,24 @@ class _Glass extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         borderRadius: r,
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .35 : .14), blurRadius: 24, offset: const Offset(0, 8))],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .30 : .10), blurRadius: 30, offset: const Offset(0, 10))],
       ),
       child: ClipRRect(
         borderRadius: r,
         child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          filter: ui.ImageFilter.blur(sigmaX: 26, sigmaY: 26),
           child: Container(
             decoration: BoxDecoration(
-              color: (dark ? const Color(0xFF22272D) : Colors.white).withValues(alpha: dark ? .88 : .86),
+              // Glass: light enough to see the page through it, never washed out.
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: dark
+                    ? [const Color(0xFF3A3A3C).withValues(alpha: .62), const Color(0xFF1C1C1E).withValues(alpha: .66)]
+                    : [Colors.white.withValues(alpha: .74), Colors.white.withValues(alpha: .62)],
+              ),
               borderRadius: r,
-              border: Border.all(color: Pal.line(context).withValues(alpha: .8)),
+              border: Border.all(color: (dark ? Colors.white : Colors.white).withValues(alpha: dark ? .12 : .85), width: .8),
             ),
             child: Material(type: MaterialType.transparency, child: child),
           ),

@@ -106,7 +106,7 @@ class TrustedScholarsScreen extends StatelessWidget {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final list = snap.data!;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+            padding: EdgeInsets.fromLTRB(12, 12, 12, 24 + barRoom(context)),
             children: [
               Material(
                 color: const Color(0xFF2E7D32),

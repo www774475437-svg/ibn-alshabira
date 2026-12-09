@@ -75,7 +75,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     boxShadow: [
-                      BoxShadow(color: kGold.withValues(alpha: 0.35 * show), blurRadius: 50, spreadRadius: 6),
+                      BoxShadow(color: Colors.black.withValues(alpha: 0.12 * show), blurRadius: 40, offset: const Offset(0, 14)),
                     ],
                   ),
                 ),
@@ -98,17 +98,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
     final last = _page == _pages.length - 1;
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0E2F1F), Color(0xFF1F5E3B), Color(0xFF123524)],
-          ),
-        ),
+        color: Theme.of(context).scaffoldBackgroundColor,
         child: Stack(
           children: [
-            // A faint star pattern behind everything.
-            const Positioned.fill(child: CustomPaint(painter: _PatternPainter())),
             SafeArea(
               child: Column(
                 children: [
@@ -116,7 +108,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                     alignment: AlignmentDirectional.topEnd,
                     child: TextButton(
                       onPressed: _finish,
-                      child: const Text('تخطّي', style: TextStyle(color: Colors.white70)),
+                      child: Text('تخطّي', style: TextStyle(color: Pal.muted(context))),
                     ),
                   ),
                   Expanded(
@@ -140,33 +132,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                                   duration: const Duration(milliseconds: 500),
                                   curve: Curves.easeOutBack,
                                   builder: (context, v, child) => Transform.scale(scale: v, child: child),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(34),
+                                  child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: Colors.white.withValues(alpha: 0.06),
-                                      border: Border.all(color: kGold, width: 2),
+                                      borderRadius: BorderRadius.circular(40),
                                       boxShadow: [
-                                        BoxShadow(color: kGold.withValues(alpha: 0.25), blurRadius: 40),
+                                        BoxShadow(color: Tint.brown.withValues(alpha: 0.25), blurRadius: 30, offset: const Offset(0, 12)),
                                       ],
                                     ),
-                                    child: Icon(p.$1, size: 84, color: kGold),
+                                    child: SoftIcon(p.$1, const [Tint.brown, Tint.green, Tint.blue, Tint.purple, Tint.teal][i % 5], size: 130),
                                   ),
                                 ),
                               const SizedBox(height: 40),
                               Text(p.$2,
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontFamily: 'Tajawal',
-                                      color: Colors.white,
+                                      color: Pal.ink(context),
                                       fontSize: 27,
-                                      fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 10),
-                              Container(width: 54, height: 3, color: kGold),
-                              const SizedBox(height: 18),
+                                      fontWeight: FontWeight.w800)),
+                              const SizedBox(height: 16),
                               Text(p.$3,
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(color: Colors.white, fontSize: 17, height: 1.8)),
+                                  style: TextStyle(color: Pal.muted(context), fontSize: 17, height: 1.8)),
                             ],
                           ),
                         );
@@ -183,7 +170,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                         width: i == _page ? 26 : 8,
                         height: 8,
                         decoration: BoxDecoration(
-                          color: i == _page ? kGold : Colors.white30,
+                          color: i == _page ? Pal.accent(context) : Pal.ink(context).withValues(alpha: .15),
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
@@ -195,11 +182,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                       width: double.infinity,
                       height: 54,
                       child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: kGold,
-                          foregroundColor: Colors.black,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        ),
                         onPressed: last
                             ? _finish
                             : () => _controller.nextPage(
@@ -229,7 +211,7 @@ class _RingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = kGold
+      ..color = kCalmLight
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
@@ -238,33 +220,4 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter old) => old.t != t;
-}
-
-/// Faint eight-pointed stars on the background.
-class _PatternPainter extends CustomPainter {
-  const _PatternPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0x12FFFFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    const step = 96.0;
-    for (var y = 0.0; y < size.height + step; y += step) {
-      for (var x = 0.0; x < size.width + step; x += step) {
-        final c = Offset(x + ((y / step).round().isEven ? 0 : step / 2), y);
-        for (final turn in const [0.0, math.pi / 4]) {
-          canvas.save();
-          canvas.translate(c.dx, c.dy);
-          canvas.rotate(turn);
-          canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: 44, height: 44), paint);
-          canvas.restore();
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PatternPainter old) => false;
 }

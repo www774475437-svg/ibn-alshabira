@@ -130,58 +130,13 @@ class _HomeTabState extends State<HomeTab> {
           if (repo.channel.isNotEmpty) SliverToBoxAdapter(child: _ChannelPanel(posts: repo.channel)),
           // The search in the trusted scholars' books, with the AI.
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              child: Material(
-                borderRadius: BorderRadius.circular(16),
-                clipBehavior: Clip.antiAlias,
-                elevation: 2,
-                child: Pulse(child: Ink(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: isCalm(context)
-                          ? [brandColor(context), Color.lerp(brandColor(context), const Color(0xFF8A5E24), .55)!]
-                          : const [Color(0xFF2E8B57), Color(0xFF145A32)],
-                    ),
-                  ),
-                  child: InkWell(
-                    onTap: () => Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => const TrustedFatwaScreen())),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      child: Row(
-                        children: [
-                          Icon(Icons.manage_search_rounded, color: kGold, size: 30),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('بحث الفتاوى من كتب الثقات',
-                                    style: TextStyle(
-                                        fontFamily: 'Tajawal',
-                                        color: Colors.white,
-                                        fontSize: 16.5,
-                                        fontWeight: FontWeight.bold)),
-                                SizedBox(height: 2),
-                                Text('باستخدام الذكاء الاصطناعي',
-                                    style: TextStyle(
-                                        fontFamily: 'Tajawal',
-                                        color: kGold,
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.bold)),
-                              ],
-                            ),
-                          ),
-                          Icon(Icons.chevron_left, color: Colors.white),
-                        ],
-                      ),
-                    ),
-                  ),
-                )),
-              ),
+            child: SoftTile(
+              icon: Icons.manage_search_rounded,
+              color: Tint.brown,
+              title: 'بحث الفتاوى من كتب الثقات',
+              subtitle: 'باستخدام الذكاء الاصطناعي',
+              margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrustedFatwaScreen())),
             ),
           ),
           if (_updateAt != null)
@@ -199,7 +154,7 @@ class _HomeTabState extends State<HomeTab> {
               child: _Banner(
                 icon: Icons.android,
                 title: 'حمّل تطبيق «ابن الشابرة»',
-                color: Color(0xFFB3261E),
+                color: Tint.green,
                 subtitle: 'لأجهزة أندرويد — يعمل دون إنترنت',
                 url: AppConfig.apkUrl,
               ),
@@ -217,14 +172,10 @@ class _HomeTabState extends State<HomeTab> {
           const SliverToBoxAdapter(child: BenefitCard()),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
               child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                  side: const BorderSide(color: kGold),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                icon: const Icon(Icons.shuffle, color: kGold),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), side: BorderSide.none),
+                icon: Icon(Icons.shuffle_rounded, color: Pal.accent(context)),
                 label: const Text('جواب عشوائي لم تقرأه بعد'),
                 onPressed: () {
                   final f = repo.randomUnread();
@@ -237,12 +188,10 @@ class _HomeTabState extends State<HomeTab> {
           const SliverToBoxAdapter(child: _Counts()),
 
           // ------------------------------------------------ للقراءة
-          const SliverToBoxAdapter(child: _GroupTitle('للقراءة', Icons.menu_book_outlined)),
           const SliverToBoxAdapter(child: _MostRead()),
           const SliverToBoxAdapter(child: _MostSearched()),
 
           // ------------------------------------------------ للمشاهدة والمتابعة
-          const SliverToBoxAdapter(child: _GroupTitle('للمشاهدة والمتابعة', Icons.play_circle_outline)),
           if (_recs.isNotEmpty) ...[
             SliverToBoxAdapter(
               child: _SectionTitle('التسجيلات الصوتية',
@@ -261,19 +210,13 @@ class _HomeTabState extends State<HomeTab> {
             ),
           ],
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: ListTile(
-                  leading: const Icon(Icons.headphones, color: kGold, size: 28),
-                  title: const Text('الدروس والتسجيلات الصوتية', style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: const Text('سلاسل الدروس وتسجيلات الشيخ'),
-                  trailing: const Icon(Icons.chevron_left),
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const AudioLibraryScreen())),
-                ),
-              ),
+            child: SoftTile(
+              icon: Icons.headphones_rounded,
+              color: Tint.purple,
+              title: 'الدروس والتسجيلات الصوتية',
+              subtitle: 'سلاسل الدروس وتسجيلات الشيخ',
+              margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AudioLibraryScreen())),
             ),
           ),
           if (repo.videos.isEmpty)
@@ -282,19 +225,13 @@ class _HomeTabState extends State<HomeTab> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const _SectionTitle('المرئيات'),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                    child: Card(
-                      margin: EdgeInsets.zero,
-                      child: ListTile(
-                        leading: const Icon(Icons.play_circle_fill, color: Colors.red, size: 34),
-                        title: const Text('مقاطع الشيخ المرئية'),
-                        subtitle: const Text('افتح قناة الشيخ في يوتيوب'),
-                        trailing: const Icon(Icons.chevron_left),
-                        onTap: () => Navigator.of(context)
-                            .push(MaterialPageRoute(builder: (_) => const VideosScreen())),
-                      ),
-                    ),
+                  SoftTile(
+                    icon: Icons.play_arrow_rounded,
+                    color: Tint.rose,
+                    title: 'مقاطع الشيخ المرئية',
+                    subtitle: 'افتح قناة الشيخ في يوتيوب',
+                    margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VideosScreen())),
                   ),
                 ],
               ),
@@ -311,7 +248,6 @@ class _HomeTabState extends State<HomeTab> {
             ),
           ],
           // «الأسئلة»: today's question and a button to the section, after the videos.
-          const SliverToBoxAdapter(child: _GroupTitle('الأسئلة', Icons.quiz_outlined)),
           const SliverToBoxAdapter(child: TourHomeCard()),
           const SliverToBoxAdapter(child: QuizHomeStrip()),
           // The newest answers and recordings, under the challenges.
@@ -319,7 +255,6 @@ class _HomeTabState extends State<HomeTab> {
           const SliverToBoxAdapter(child: HomeAnnouncement(place: 'bottom')),
 
           // ------------------------------------------------ تصفّح المكتبة
-          const SliverToBoxAdapter(child: _GroupTitle('تصفّح المكتبة', Icons.explore_outlined)),
           if (!repo.fullyLoaded)
             const SliverToBoxAdapter(
               child: Padding(
@@ -355,54 +290,55 @@ class _HomeTabState extends State<HomeTab> {
                     icon: Icons.spa_outlined,
                     title: 'الأذكار',
                     subtitle: 'مختصر الأذكار للشيخ، وعدّاد التسبيح',
-                    colors: const [Color(0xFF2E7D32), Color(0xFF1B5E20)],
+                    colors: const [Tint.green],
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdhkarScreen())),
                   ),
                 55 when Cloud.instance.zakatOn => _Promo(
                     icon: Icons.calculate_outlined,
                     title: 'حاسبة الزكاة',
                     subtitle: 'احسب زكاة مالك وذهبك بسهولة',
-                    colors: const [Color(0xFF8E6B1E), Color(0xFF5E4612)],
+                    colors: const [Tint.orange],
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ZakatScreen())),
                   ),
                 70 => _Promo(
                     icon: Icons.dashboard_outlined,
                     title: 'صفحتي',
                     subtitle: 'نقاطك وأوسمتك وما قرأته هذا الشهر',
-                    colors: const [Color(0xFF0E3B44), Color(0xFF1F5E3B)],
+                    colors: const [Tint.blue],
                     onTap: () => openDashboard(context),
                   ),
                 _ => null,
               };
               if (extra == null) return tile;
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 8), child: extra),
+                Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 4), child: extra),
                 tile,
               ]);
             },
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          SliverToBoxAdapter(child: SizedBox(height: 24 + barRoom(context))),
         ],
         ),
       ),
           // The sheikh's «+», on the other side from the «back to top» arrow.
-          const PositionedDirectional(bottom: 16, end: 16, child: ComposeFab()),
+          PositionedDirectional(bottom: 16 + barRoom(context), end: 16, child: const ComposeFab()),
           // Back to the top, once the reader has gone far down.
           if (_showTop)
             PositionedDirectional(
-              bottom: 16,
+              bottom: 16 + barRoom(context),
               start: 16,
               child: Pulse(child: Material(
-                color: brandColor(context),
-                shape: const CircleBorder(side: BorderSide(color: kGold, width: 1.5)),
-                elevation: 4,
+                color: Pal.card(context),
+                shape: const CircleBorder(),
+                elevation: 6,
+                shadowColor: Colors.black38,
                 child: InkWell(
                   customBorder: const CircleBorder(),
                   onTap: () =>
                       _home.animateTo(0, duration: const Duration(milliseconds: 500), curve: Curves.easeOutCubic),
                   child: const Padding(
                     padding: EdgeInsets.all(11),
-                    child: Icon(Icons.keyboard_arrow_up, color: kGold, size: 28),
+                    child: Icon(Icons.keyboard_arrow_up_rounded, color: Pal.accent(context), size: 28),
                   ),
                 ),
               )),
@@ -423,152 +359,104 @@ class _Header extends StatelessWidget {
     final repo = Repository.instance;
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final ink = dark ? kGold : brandColor(context);
-    final soft = theme.colorScheme.onSurface.withValues(alpha: 0.65);
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
-      child: CustomPaint(
-        painter: _PatternPainter(dark: dark),
-        child: Container(
-          padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 10, 18, 22),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: dark
-                  ? [const Color(0xE6101010), const Color(0xE61A1A1A)]
-                  : [
-                      const Color(0xCCFBF1D6),
-                      const Color(0xCCFFFFFF),
-                      kTeal.withValues(alpha: 0.16),
-                    ],
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final ink = theme.colorScheme.onSurface;
+    final soft = ink.withValues(alpha: 0.5);
+    // A large title on the plain page, as in the phone's own apps.
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 8, 12, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  ClipOval(child: AppLogo(size: 40)),
-                  const SizedBox(width: 10),
-                  Text('ابن الشابرة',
-                      style: TextStyle(
-                          fontFamily: 'Tajawal', color: ink, fontSize: 21, fontWeight: FontWeight.bold)),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: dark ? 'الوضع الفاتح' : 'الوضع الداكن',
-                    icon: Icon(dark ? Icons.wb_sunny_outlined : Icons.nightlight_outlined, color: ink),
-                    onPressed: () => repo.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark),
-                  ),
-                  IconButton(
-                    tooltip: 'المزيد',
-                    icon: Icon(Icons.menu, color: ink),
-                    onPressed: onOpenMore,
-                  ),
-                ],
+              Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 10, offset: const Offset(0, 3))],
+                ),
+                child: ClipOval(child: AppLogo(size: 44)),
               ),
-              const SizedBox(height: 22),
-              const Text('أهلاً بك في تطبيق الشيخ',
-                  style: TextStyle(
-                      fontFamily: 'Amiri', color: kGoldChip, fontSize: 19, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 2),
-              Text('قايد بن غانم الشابرة',
-                  style: TextStyle(
-                      fontFamily: 'Tajawal', color: ink, fontSize: 29, fontWeight: FontWeight.bold, height: 1.5)),
-              const SizedBox(height: 8),
-              Text('أجوبة، ومقالات، وكتب، وصوتيات، ومرئيات، مرتّبة على الأبواب مع إمكانية البحث.',
-                  style: TextStyle(color: soft, fontSize: 15, height: 1.7)),
-              const SizedBox(height: 18),
-              Pulse(child: Material(
-                color: dark ? const Color(0xFF1E1E1E) : Colors.white,
-                elevation: 3,
-                shadowColor: Colors.black26,
-                borderRadius: BorderRadius.circular(18),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('ابن الشابرة',
+                      style: TextStyle(fontFamily: 'Tajawal', color: ink, fontSize: 27, fontWeight: FontWeight.w800, height: 1.2)),
+                  Text('الشيخ قايد بن غانم الشابرة',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: 'Tajawal', color: soft, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                ]),
+              ),
+              _RoundBtn(
+                icon: dark ? Icons.wb_sunny_outlined : Icons.dark_mode_outlined,
+                tip: dark ? 'الوضع الفاتح' : 'الوضع الداكن',
+                onTap: () => repo.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark),
+              ),
+              const SizedBox(width: 8),
+              _RoundBtn(icon: Icons.grid_view_rounded, tip: 'المزيد', onTap: onOpenMore),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Pulse(
+              low: .98,
+              child: Material(
+                color: Pal.card(context),
+                borderRadius: BorderRadius.circular(16),
                 child: InkWell(
                   onTap: onOpenSearch,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                     child: Row(
                       children: [
-                        Icon(Icons.search, color: soft),
-                        const SizedBox(width: 10),
+                        Icon(Icons.search_rounded, color: soft, size: 22),
+                        const SizedBox(width: 8),
                         Expanded(
-                          child: Text('ابحث، مثل: الأذان', style: TextStyle(color: soft, fontSize: 16)),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: dark ? kGold : brandColor(context),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Text('بحث',
-                              style: TextStyle(
-                                  color: dark ? Colors.black : Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16)),
+                          child: Text('ابحث في الأجوبة والكتب والمقالات',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontFamily: 'Tajawal', color: soft, fontSize: 15.5)),
                         ),
                       ],
                     ),
                   ),
                 ),
-              )),
-            ],
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
-/// Soft geometric lattice (overlapping diamonds) behind the header.
-class _PatternPainter extends CustomPainter {
-  final bool dark;
-  _PatternPainter({required this.dark});
+/// A white round button at the top of the home page.
+class _RoundBtn extends StatelessWidget {
+  final IconData icon;
+  final String tip;
+  final VoidCallback onTap;
+  const _RoundBtn({required this.icon, required this.tip, required this.onTap});
 
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = dark ? Colors.black : Colors.white);
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = kGold.withValues(alpha: dark ? 0.16 : 0.30);
-    void diamond(Offset c, double r) {
-      final p = Path()
-        ..moveTo(c.dx, c.dy - r)
-        ..lineTo(c.dx + r, c.dy)
-        ..lineTo(c.dx, c.dy + r)
-        ..lineTo(c.dx - r, c.dy)
-        ..close();
-      canvas.drawPath(p, line);
-    }
-
-    const step = 86.0;
-    for (var y = -step; y < size.height + step; y += step) {
-      for (var x = -step; x < size.width + step; x += step) {
-        diamond(Offset(x, y), step * 0.5);
-        canvas.drawRect(Rect.fromCenter(center: Offset(x, y), width: step * 0.5, height: step * 0.5), line);
-      }
-    }
-    // two large accents
-    final big = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..color = kGold.withValues(alpha: dark ? 0.22 : 0.40);
-    for (final r in [size.height * 0.55, size.height * 0.75]) {
-      final c = Offset(size.width * 0.12, size.height * 0.30);
-      final p = Path()
-        ..moveTo(c.dx, c.dy - r)
-        ..lineTo(c.dx + r, c.dy)
-        ..lineTo(c.dx, c.dy + r)
-        ..lineTo(c.dx - r, c.dy)
-        ..close();
-      canvas.drawPath(p, big);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PatternPainter old) => old.dark != dark;
+  Widget build(BuildContext context) => Pulse(
+        child: Material(
+          color: Pal.card(context),
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: Tooltip(
+              message: tip,
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Icon(icon, size: 22, color: Pal.ink(context).withValues(alpha: .8)),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 /// Announcement and series (from the online database).
@@ -712,12 +600,12 @@ class _FatwaOfDay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
       child: Pulse(child: Material(
-        color: kGold.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(18),
+        color: Pal.card(context),
+        borderRadius: BorderRadius.circular(22),
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(22),
           onTap: () => openFatwa(context, fatwa),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -726,10 +614,9 @@ class _FatwaOfDay extends StatelessWidget {
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.wb_sunny_outlined, color: kGold, size: 20),
-                    SizedBox(width: 6),
-                    Text('جواب اليوم',
-                        style: TextStyle(color: kGoldChip, fontWeight: FontWeight.bold)),
+                    SoftIcon(Icons.wb_sunny_rounded, Tint.orange, size: 28),
+                    SizedBox(width: 8),
+                    Text('جواب اليوم', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800, fontSize: 15)),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -757,51 +644,14 @@ class _Banner extends StatelessWidget {
       {required this.icon, required this.title, required this.subtitle, required this.url, this.note, this.color});
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      child: Card(
-        color: color ?? brandColor(context),
-        child: ListTile(
-          leading: Icon(icon, color: color == null ? kGold : Colors.white, size: 30),
-          title: Text(title,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(subtitle, style: const TextStyle(color: Colors.white70)),
-              if (note != null)
-                Text(note!, style: const TextStyle(color: Colors.white60, fontSize: 12)),
-            ],
-          ),
-          trailing: Icon(Icons.download, color: color == null ? kGold : Colors.white),
-          onTap: () => openUrl(context, url),
-        ),
-      ),
-    );
-  }
-}
-
-/// A heading for a group of sections, with a gold bar.
-class _GroupTitle extends StatelessWidget {
-  final String text;
-  final IconData icon;
-  const _GroupTitle(this.text, this.icon);
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 30, 16, 2),
-        child: Row(
-          children: [
-            Container(width: 5, height: 26, decoration: BoxDecoration(color: kGold, borderRadius: BorderRadius.circular(3))),
-            const SizedBox(width: 10),
-            Icon(icon, color: kGold, size: 22),
-            const SizedBox(width: 8),
-            Text(text, style: const TextStyle(fontFamily: 'Tajawal', fontSize: 21, fontWeight: FontWeight.bold)),
-            const SizedBox(width: 12),
-            const Expanded(child: Divider()),
-          ],
-        ),
+  Widget build(BuildContext context) => SoftTile(
+        icon: icon,
+        color: color ?? Tint.brown,
+        title: title,
+        subtitle: note == null ? subtitle : '$subtitle\n$note',
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        trailing: Icon(Icons.download_rounded, color: Pal.accent(context)),
+        onTap: () => openUrl(context, url),
       );
 }
 
@@ -833,7 +683,7 @@ class _ResumeState extends State<_Resume> {
     Widget chip(IconData icon, String text, VoidCallback onTap) => Padding(
           padding: const EdgeInsetsDirectional.only(end: 8),
           child: ActionChip(
-            avatar: Icon(icon, size: 18, color: kGoldChip),
+            avatar: Icon(icon, size: 18, color: Pal.accent(context)),
             label: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 190),
               child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -893,23 +743,14 @@ class _ChapterStrip extends StatelessWidget {
                 width: 76,
                 child: Column(
                   children: [
-                    Container(
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: kGold.withValues(alpha: 0.14),
-                        border: Border.all(color: kGold.withValues(alpha: 0.6)),
-                      ),
-                      child: Icon(chapterIcon(c.icon), color: kGoldChip, size: 26),
-                    ),
+                    SoftIcon(chapterIcon(c.icon), _chapterTints[i % _chapterTints.length], size: 52),
                     const SizedBox(height: 5),
                     Text(c.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                     repo.newChapters.contains(c.id)
-                        ? const Text('جديد', style: TextStyle(fontSize: 10.5, color: Color(0xFFC62828), fontWeight: FontWeight.bold))
+                        ? const Text('جديد', style: TextStyle(fontSize: 10.5, color: Tint.rose, fontWeight: FontWeight.bold))
                         : Text('${repo.countInChapter(c.id)}', style: const TextStyle(fontSize: 10.5, color: Colors.grey)),
                   ],
                 ),
@@ -920,6 +761,8 @@ class _ChapterStrip extends StatelessWidget {
     );
   }
 }
+
+const _chapterTints = [Tint.brown, Tint.green, Tint.blue, Tint.purple, Tint.teal, Tint.orange, Tint.rose];
 
 /// «آية اليوم»: one verse a day from the bundled mushaf; opens its page.
 class _DailyVerse extends StatelessWidget {
@@ -986,19 +829,16 @@ class _Counts extends StatelessWidget {
     Widget cell(String n, String label) => Expanded(
           child: Column(
             children: [
-              Text(n, style: const TextStyle(fontFamily: 'Tajawal', fontSize: 20, fontWeight: FontWeight.bold, color: kGoldChip)),
+              Text(n, style: TextStyle(fontFamily: 'Tajawal', fontSize: 20, fontWeight: FontWeight.w800, color: Pal.accent(context))),
               Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
             ],
           ),
         );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          border: Border.all(color: kGold.withValues(alpha: 0.5)),
-          borderRadius: BorderRadius.circular(16),
-        ),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: calmCard(context, radius: 22),
         child: Row(
           children: [
             cell('$answers', 'جواباً'),
@@ -1058,17 +898,13 @@ class _BookRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        child: Card(
-          margin: EdgeInsets.zero,
-          color: kGold.withValues(alpha: 0.12),
-          child: ListTile(
-            leading: const Icon(Icons.menu_book, color: kGold, size: 30),
-            title: Text(book.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: const Text('من كتب الشيخ'),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () => openBook(context, book),
-          ),
+        padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 0),
+        child: SoftTile(
+          icon: Icons.menu_book_rounded,
+          color: Tint.brown,
+          title: book.title,
+          subtitle: 'من كتب الشيخ',
+          onTap: () => openBook(context, book),
         ),
       );
 }
@@ -1197,25 +1033,7 @@ class _SectionTitle extends StatelessWidget {
   const _SectionTitle(this.text, {this.action, this.onAction});
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 22, 8, 10),
-      child: Row(
-        children: [
-          Container(
-            width: 5,
-            height: 22,
-            decoration: BoxDecoration(color: kGold, borderRadius: BorderRadius.circular(3)),
-          ),
-          const SizedBox(width: 8),
-          Text(text,
-              style: const TextStyle(fontFamily: 'Tajawal', fontSize: 19, fontWeight: FontWeight.bold)),
-          const Spacer(),
-          if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SoftHeader(text, action: action, onAction: onAction);
 }
 
 
@@ -1403,20 +1221,12 @@ class _LatestBoard extends StatelessWidget {
       if (i < recs.length) items.add(recs[i]);
     }
     if (items.isEmpty) return const SizedBox.shrink();
-    final brand = brandColor(context);
+    final accent = Pal.accent(context);
+    final ink = Pal.ink(context);
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 14, 12, 4),
-      padding: const EdgeInsets.only(top: 12, bottom: 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [brand, Color.lerp(brand, Colors.black, 0.35)!],
-        ),
-        border: Border.all(color: kGold.withValues(alpha: 0.7), width: 1.2),
-        boxShadow: [BoxShadow(color: brand.withValues(alpha: 0.25), blurRadius: 14, offset: const Offset(0, 6))],
-      ),
+      margin: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      padding: const EdgeInsets.only(top: 12, bottom: 14),
+      decoration: calmCard(context, radius: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1424,22 +1234,16 @@ class _LatestBoard extends StatelessWidget {
             onTap: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => LatestScreen(recordings: recordings))),
             child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
             child: Row(children: [
-              const Icon(Icons.campaign_rounded, color: kGold, size: 24),
-              const SizedBox(width: 8),
-              const Text('أحدث ما نُشر',
-                  style: TextStyle(fontFamily: 'Tajawal', fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white)),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: kGold, borderRadius: BorderRadius.circular(20)),
-                child: const Text('جديد', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.black)),
-              ),
+              const SoftIcon(Icons.campaign_rounded, Tint.rose, size: 32),
+              const SizedBox(width: 10),
+              Text('أحدث ما نُشر',
+                  style: TextStyle(fontFamily: 'Tajawal', fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
               const Spacer(),
-              const Text('عرض الكل',
-                  style: TextStyle(fontFamily: 'Tajawal', fontSize: 14, fontWeight: FontWeight.bold, color: kGold)),
-              const Icon(Icons.chevron_left_rounded, color: kGold),
+              Text('عرض الكل',
+                  style: TextStyle(fontFamily: 'Tajawal', fontSize: 14, fontWeight: FontWeight.bold, color: accent)),
+              Icon(Icons.chevron_left_rounded, color: accent),
             ]),
           ),
           ),
@@ -1461,7 +1265,7 @@ class _LatestBoard extends StatelessWidget {
               return SizedBox(
                 width: 222,
                 child: Material(
-                  color: Colors.white.withValues(alpha: 0.10),
+                  color: Pal.dark(context) ? Colors.white.withValues(alpha: .07) : const Color(0xFFF4F4F7),
                   borderRadius: BorderRadius.circular(16),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
@@ -1472,22 +1276,24 @@ class _LatestBoard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(children: [
-                            Icon(isRec ? Icons.headphones : Icons.article_outlined, color: kGold, size: 17),
+                            Icon(isRec ? Icons.headphones_rounded : Icons.article_outlined,
+                                color: isRec ? Tint.purple : Tint.brown, size: 17),
                             const SizedBox(width: 5),
                             Text(isRec ? 'تسجيل صوتي' : 'جواب',
-                                style: const TextStyle(color: kGold, fontSize: 12, fontWeight: FontWeight.bold)),
+                                style: TextStyle(
+                                    color: isRec ? Tint.purple : Tint.brown, fontSize: 12, fontWeight: FontWeight.bold)),
                           ]),
                           const SizedBox(height: 6),
                           Expanded(
                             child: Text(title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white, height: 1.55, fontWeight: FontWeight.w600)),
+                                style: TextStyle(color: ink, height: 1.55, fontWeight: FontWeight.w600)),
                           ),
                           Text(sub,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 11.5)),
+                              style: TextStyle(color: ink.withValues(alpha: 0.5), fontSize: 11.5)),
                         ],
                       ),
                     ),
@@ -1555,22 +1361,15 @@ class _RecordingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: kGold.withValues(alpha: 0.6)),
-        ),
+        margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          leading: CircleAvatar(
-            radius: 22,
-            backgroundColor: kGold,
-            child: Icon(rec.playable ? Icons.play_arrow : Icons.send_outlined, color: Colors.black, size: 26),
-          ),
+          leading: SoftIcon(rec.playable ? Icons.play_arrow_rounded : Icons.send_rounded, Tint.purple, size: 42),
           title: Text(rec.title,
               maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.55, fontWeight: FontWeight.w600)),
           subtitle: Text(
-            ['🎧 تسجيل صوتي', if (rec.by.isNotEmpty) rec.by, if (rec.dur.isNotEmpty) rec.dur].join('  ·  '),
+            ['تسجيل صوتي', if (rec.by.isNotEmpty) rec.by, if (rec.dur.isNotEmpty) rec.dur].join('  ·  '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -1580,7 +1379,7 @@ class _RecordingRow extends StatelessWidget {
 }
 
 
-/// A coloured card between the items of the long list.
+/// A card between the items of the long list: a white row with a soft icon square.
 class _Promo extends StatelessWidget {
   final IconData icon;
   final String title, subtitle;
@@ -1589,35 +1388,13 @@ class _Promo extends StatelessWidget {
   const _Promo({required this.icon, required this.title, required this.subtitle, required this.colors, required this.onTap});
 
   @override
-  Widget build(BuildContext context) => Material(
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        elevation: 1.5,
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: colors),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                Icon(icon, color: kGold, size: 34),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontFamily: 'Tajawal', color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 2),
-                    Text(subtitle, style: const TextStyle(color: Colors.white, fontSize: 13.5)),
-                  ]),
-                ),
-                const Icon(Icons.chevron_left, color: Colors.white),
-              ]),
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => SoftTile(
+        icon: icon,
+        color: colors.first,
+        title: title,
+        subtitle: subtitle,
+        margin: const EdgeInsets.symmetric(horizontal: 12),
+        onTap: onTap,
       );
 }
 
@@ -1630,37 +1407,13 @@ class _QuranPromo extends StatelessWidget {
         future: SharedPreferences.getInstance(),
         builder: (context, snap) {
           final page = snap.data?.getInt('quranPage');
-          return Material(
-            borderRadius: BorderRadius.circular(18),
-            clipBehavior: Clip.antiAlias,
-            elevation: 1.5,
-            child: Ink(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                    begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFFD4AF5A), Color(0xFFB8913A)]),
-              ),
-              child: InkWell(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuranScreen())),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(children: [
-                    const Icon(Icons.auto_stories_outlined, color: Color(0xFF1B1B1B), size: 34),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('المصحف',
-                            style: TextStyle(
-                                fontFamily: 'Tajawal', color: Color(0xFF1B1B1B), fontSize: 19, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 2),
-                        Text(page == null ? 'مصحف المدينة برواية حفص، بلا إنترنت' : 'أكمل من صفحة $page',
-                            style: const TextStyle(color: Color(0xFF1B1B1B), fontSize: 13.5)),
-                      ]),
-                    ),
-                    const Icon(Icons.chevron_left, color: Color(0xFF1B1B1B)),
-                  ]),
-                ),
-              ),
-            ),
+          return SoftTile(
+            icon: Icons.auto_stories_rounded,
+            color: Tint.brown,
+            title: 'المصحف',
+            subtitle: page == null ? 'مصحف المدينة برواية حفص، بلا إنترنت' : 'أكمل من صفحة $page',
+            margin: const EdgeInsets.symmetric(horizontal: 12),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuranScreen())),
           );
         },
       );

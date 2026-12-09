@@ -46,7 +46,7 @@ class MoreTab extends StatelessWidget {
       body: ListenableBuilder(
         listenable: Listenable.merge([repo, Cloud.instance]),
         builder: (context, _) => ListView(
-          padding: const EdgeInsets.only(top: 8, bottom: 110),
+          padding: EdgeInsets.only(top: 8, bottom: 24 + barRoom(context)),
           children: [
             const MyPageCard(),
             _BigCard(
