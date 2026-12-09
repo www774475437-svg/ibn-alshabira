@@ -120,7 +120,8 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
                   sliver: SliverGrid.count(
-                    crossAxisCount: 2,
+                    // Four in a row on wide screens, two on phones.
+                    crossAxisCount: MediaQuery.sizeOf(context).width >= 700 ? 4 : 2,
                     mainAxisSpacing: 10,
                     crossAxisSpacing: 10,
                     childAspectRatio: 1.45,
