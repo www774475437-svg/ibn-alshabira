@@ -15,6 +15,9 @@ TOKEN = os.environ.get('BOT_TOKEN', '').strip()
 API = 'https://api.telegram.org/bot%s/' % TOKEN
 SOURCE = '@QaidSandVe'
 CHANNEL = os.environ.get('CHANNEL', '').strip()
+# A private channel nobody follows, where each file is fetched (forwarded, then removed),
+# so nothing ever flashes in the texts channel itself.
+SCRATCH = os.environ.get('SCRATCH', '').strip() or '-1005835218669'
 
 
 def call(method, fields, file_field=None, path=None, quiet=False):
@@ -69,15 +72,15 @@ def media_of(msg):
 
 
 def file_of(it):
-    """Brings the recording's Telegram file: forwards it silently into the texts
+    """Brings the recording's Telegram file: forwards it silently into the private scratch
     channel, notes its file id, and removes the forward at once."""
     if not CHANNEL:
         return None
-    m = call('forwardMessage', {'chat_id': CHANNEL, 'from_chat_id': SOURCE, 'message_id': it['id'],
+    m = call('forwardMessage', {'chat_id': SCRATCH, 'from_chat_id': SOURCE, 'message_id': it['id'],
                                 'disable_notification': 'true'})
     if not m:
         return None
-    call('deleteMessage', {'chat_id': CHANNEL, 'message_id': m['message_id']}, quiet=True)
+    call('deleteMessage', {'chat_id': SCRATCH, 'message_id': m['message_id']}, quiet=True)
     kind, media = media_of(m)
     if not media:
         return {'none': True}
