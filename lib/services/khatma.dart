@@ -39,6 +39,14 @@ class Khatma extends ChangeNotifier {
 
   Future<void> load() async {
     if (loaded) return;
+    try {
+      await _load();
+    } catch (_) {}
+    loaded = true;
+    notifyListeners();
+  }
+
+  Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
     final raw = p.getString(_key);
     if (raw != null) {
@@ -72,8 +80,6 @@ class Khatma extends ChangeNotifier {
         await _save();
       }
     }
-    loaded = true;
-    notifyListeners();
   }
 
   Future<void> _save() async {
