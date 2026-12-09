@@ -127,42 +127,35 @@ class _BookCard extends StatelessWidget {
               Expanded(
                 child: Container(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    // Quiet covers, each book in one of the soft colours.
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color.lerp(_coverOf(book), Colors.white, .10)!,
-                        Color.lerp(_coverOf(book), Colors.black, .18)!,
-                      ],
-                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    // White covers like the cards; the colour lives in the spine and the icon.
+                    color: Pal.card(context),
                     boxShadow: [
-                      BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 5)),
+                      BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 14, offset: const Offset(0, 5)),
                     ],
                   ),
                   child: Stack(
                     children: [
                       // spine
                       PositionedDirectional(
-                        top: 0,
-                        bottom: 0,
+                        top: 16,
+                        bottom: 16,
                         start: 10,
-                        child: Container(width: 3, color: Colors.white.withValues(alpha: 0.35)),
+                        child: Container(width: 4, decoration: BoxDecoration(color: _coverOf(book).withValues(alpha: .55), borderRadius: BorderRadius.circular(2))),
                       ),
                       Padding(
                         padding: const EdgeInsetsDirectional.fromSTEB(22, 16, 12, 16),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.menu_book_rounded, color: Colors.white.withValues(alpha: .9), size: 28),
+                            SoftIcon(Icons.menu_book_rounded, _coverOf(book), size: 44),
                             const SizedBox(height: 10),
                             Text(
                               book.title,
                               textAlign: TextAlign.center,
                               maxLines: 5,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, height: 1.5),
+                              style: TextStyle(color: Pal.ink(context), fontWeight: FontWeight.w700, height: 1.5),
                             ),
                           ],
                         ),
@@ -171,7 +164,7 @@ class _BookCard extends StatelessWidget {
                         const PositionedDirectional(
                           top: 8,
                           end: 8,
-                          child: Icon(Icons.download_done, color: Colors.white, size: 20),
+                          child: Icon(Icons.download_done, color: Tint.green, size: 20),
                         ),
                     ],
                   ),
