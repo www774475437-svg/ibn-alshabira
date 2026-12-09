@@ -43,6 +43,9 @@ def main():
               "kinds:", [k for k in post if k in ("audio", "voice", "document", "video", "text")])
         if not media:
             continue
+        # The texts channel («تفريغ صوتيات…») is ours: its posts are not new recordings.
+        if "تفريغ" in str((post.get("chat") or {}).get("title", "")):
+            continue
         key = f'{post["chat"]["id"]}_{post["message_id"]}'
         if key in have:
             continue
