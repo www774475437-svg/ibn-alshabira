@@ -137,11 +137,13 @@ class _HomeTabState extends State<HomeTab> {
                 clipBehavior: Clip.antiAlias,
                 elevation: 2,
                 child: Pulse(child: Ink(
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topRight,
                       end: Alignment.bottomLeft,
-                      colors: [Color(0xFF2E8B57), Color(0xFF145A32)],
+                      colors: isCalm(context)
+                          ? [brandColor(context), Color.lerp(brandColor(context), const Color(0xFF8A5E24), .55)!]
+                          : const [Color(0xFF2E8B57), Color(0xFF145A32)],
                     ),
                   ),
                   child: InkWell(
