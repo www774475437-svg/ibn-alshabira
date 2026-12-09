@@ -336,8 +336,8 @@ class _HomeTabState extends State<HomeTab> {
                   customBorder: const CircleBorder(),
                   onTap: () =>
                       _home.animateTo(0, duration: const Duration(milliseconds: 500), curve: Curves.easeOutCubic),
-                  child: const Padding(
-                    padding: EdgeInsets.all(11),
+                  child: Padding(
+                    padding: const EdgeInsets.all(11),
                     child: Icon(Icons.keyboard_arrow_up_rounded, color: Pal.accent(context), size: 28),
                   ),
                 ),
