@@ -1044,14 +1044,7 @@ class _MiniCard extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                   child: Row(children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: .12),
-                          borderRadius: BorderRadius.circular(10)),
-                      child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 20),
-                    ),
+                    SoftIcon(icon, softForIcon(icon), size: 34),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(title, style: const TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.w700, fontSize: 14.5)),
