@@ -40,7 +40,10 @@ jobs:
           ref: tr
           path: tr
       - id: cfg
+        env:
+          CHANNEL: ${{ vars.TAFREEGH_CHANNEL }}
         run: |
+          if [ -z "$CHANNEL" ]; then echo "left=0" >> "$GITHUB_OUTPUT"; echo 'count=1' >> "$GITHUB_OUTPUT"; echo 'shards=[0]' >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, sys
           sys.path.insert(0, 'tool')
