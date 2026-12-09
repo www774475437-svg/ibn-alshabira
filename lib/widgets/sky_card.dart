@@ -189,6 +189,7 @@ class _PrayerSkyCardState extends State<PrayerSkyCard> {
           final next = pr.next(now: now);
           final h = Hijri.from(now);
           const white = Colors.white;
+          if (isCalm(context)) return _calm(context, times, next, now, h, pr.place);
           return Pulse(child: GestureDetector(
             onTap: widget.onTap,
             child: SkyBackground(
@@ -260,4 +261,80 @@ class _PrayerSkyCardState extends State<PrayerSkyCard> {
           ));
         },
       );
+
+  /// The calm look: a white card, the next prayer first, the six times in soft pills.
+  Widget _calm(BuildContext context, List<DateTime>? times, (int, DateTime)? next, DateTime now, Hijri h, String place) {
+    final ink = Pal.ink(context);
+    final muted = Pal.muted(context);
+    final accent = Pal.accent(context);
+    final date = '${h.day} ${Hijri.months[(h.month - 1).clamp(0, 11)]}';
+    return Pulse(
+      low: .97,
+      child: Material(
+        color: Pal.card(context),
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                const SoftIcon(Icons.mosque_rounded, Tint.blue, size: 42),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(next == null ? 'أوقات الصلاة' : 'صلاة ${Prayer.names[next.$1]} ${hm(next.$2)}',
+                        style: TextStyle(fontFamily: kUiFont, fontSize: 17, fontWeight: FontWeight.w800, color: ink)),
+                    Text(next == null ? 'اضغط لمعرفة أوقات الصلاة في مدينتك · $date' : '$date · $place',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: kUiFont, fontSize: 12.5, color: muted)),
+                  ]),
+                ),
+                if (next != null)
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text('بعد', style: TextStyle(fontSize: 12, color: muted)),
+                    Text(left(next.$2.difference(now)),
+                        style: TextStyle(
+                            fontFamily: kUiFont,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: accent,
+                            fontFeatures: const [FontFeature.tabularFigures()])),
+                  ])
+                else
+                  Icon(Icons.chevron_left_rounded, color: ink.withValues(alpha: .3)),
+              ]),
+              if (times != null && next != null) ...[
+                const SizedBox(height: 12),
+                Row(children: [
+                  for (var i = 0; i < 6; i++)
+                    Expanded(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: i == next.$1 ? accent.withValues(alpha: .14) : ink.withValues(alpha: .045),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(children: [
+                          Text(Prayer.names[i],
+                              style: TextStyle(
+                                  color: i == next.$1 ? accent : muted, fontSize: 12, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 2),
+                          Text(hm(times[i]),
+                              style: TextStyle(
+                                  color: i == next.$1 ? accent : ink, fontSize: 14, fontWeight: FontWeight.w800)),
+                        ]),
+                      ),
+                    ),
+                ]),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
