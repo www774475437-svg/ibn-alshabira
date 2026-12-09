@@ -41,7 +41,7 @@ jobs:
           path: tr
       - id: cfg
         env:
-          CHANNEL: ${{ vars.TAFREEGH_CHANNEL }}
+          CHANNEL: ${{ vars.TAFREEGH_CHANNEL || '-1005984103215' }}
         run: |
           if [ -z "$CHANNEL" ]; then echo "left=0" >> "$GITHUB_OUTPUT"; echo 'count=1' >> "$GITHUB_OUTPUT"; echo 'shards=[0]' >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
@@ -87,7 +87,7 @@ jobs:
       - name: Write
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHANNEL: ${{ vars.TAFREEGH_CHANNEL }}
+          CHANNEL: ${{ vars.TAFREEGH_CHANNEL || '-1005984103215' }}
         run: |
           git -C tr config user.name "recordings-bot"
           git -C tr config user.email "recordings-bot@users.noreply.github.com"

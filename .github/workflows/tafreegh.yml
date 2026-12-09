@@ -36,7 +36,7 @@ jobs:
         working-directory: tg
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHANNEL: ${{ vars.TAFREEGH_CHANNEL }}
+          CHANNEL: ${{ vars.TAFREEGH_CHANNEL || '-1005984103215' }}
           LIMIT: '40'
           GH_TOKEN: ${{ github.token }}
         run: |
