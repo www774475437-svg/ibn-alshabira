@@ -16,7 +16,7 @@ void _say(BuildContext context, String text, {bool ok = true}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-        backgroundColor: ok ? const Color(0xFF2E7D32) : const Color(0xFFB3261E), content: Text(text)));
+        backgroundColor: ok ? const Color(0xFF4F8A68) : const Color(0xFFB3261E), content: Text(text)));
 }
 
 // ======================================================================= zakat
@@ -110,9 +110,9 @@ class _ZakatScreenState extends State<ZakatScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: (due ? const Color(0xFF2E7D32) : kGold).withValues(alpha: .12),
+            color: (due ? const Color(0xFF4F8A68) : kGold).withValues(alpha: .12),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: due ? const Color(0xFF2E7D32) : kGold),
+            border: Border.all(color: due ? const Color(0xFF4F8A68) : kGold),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('مجموع مالك: ${_fmt(total)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
@@ -129,7 +129,7 @@ class _ZakatScreenState extends State<ZakatScreen> {
                     fontFamily: 'Tajawal',
                     fontWeight: FontWeight.bold,
                     fontSize: 18,
-                    color: due ? const Color(0xFF2E7D32) : null)),
+                    color: due ? const Color(0xFF4F8A68) : null)),
           ]),
         ),
         if (cloud.zakatNote.trim().isNotEmpty) ...[
@@ -391,7 +391,7 @@ class LessonsHomeCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             child: Material(
               borderRadius: BorderRadius.circular(18),
-              color: const Color(0xFF0E3B44),
+              color: const Color(0xFF3E7F7C),
               child: InkWell(
                 borderRadius: BorderRadius.circular(18),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonsScreen())),

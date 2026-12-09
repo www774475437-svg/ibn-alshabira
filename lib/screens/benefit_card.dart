@@ -125,7 +125,7 @@ class _BenefitCardState extends State<BenefitCard> {
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: '${b['text']}\n[$source]'));
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        backgroundColor: Color(0xFF2E7D32), duration: Duration(seconds: 1), content: Text('تم النسخ')));
+                        backgroundColor: Color(0xFF4F8A68), duration: Duration(seconds: 1), content: Text('تم النسخ')));
                   },
                 ),
                 IconButton(

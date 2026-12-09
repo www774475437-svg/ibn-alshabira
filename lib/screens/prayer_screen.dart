@@ -376,15 +376,15 @@ class _QiblaState extends State<_Qibla> {
               Container(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: facing ? const Color(0xFF2E7D32) : kGold, width: 3),
+                  border: Border.all(color: facing ? const Color(0xFF4F8A68) : kGold, width: 3),
                   color: kGold.withValues(alpha: .06),
                 ),
               ),
               Transform.rotate(
                 angle: turn * math.pi / 180,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.mosque, color: facing ? const Color(0xFF2E7D32) : kGold, size: 34),
-                  Container(width: 4, height: 60, color: facing ? const Color(0xFF2E7D32) : kGold),
+                  Icon(Icons.mosque, color: facing ? const Color(0xFF4F8A68) : kGold, size: 34),
+                  Container(width: 4, height: 60, color: facing ? const Color(0xFF4F8A68) : kGold),
                   const SizedBox(height: 64),
                 ]),
               ),

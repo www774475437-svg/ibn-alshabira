@@ -1179,7 +1179,7 @@ class _ToolsTab extends StatelessWidget {
                   leading: Icon(i, color: kGold),
                   title: Text(t, style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text(sub),
-                  trailing: Text(on ? 'مفعّل' : 'مطفأ', style: TextStyle(color: on ? const Color(0xFF2E7D32) : Colors.grey)),
+                  trailing: Text(on ? 'مفعّل' : 'مطفأ', style: TextStyle(color: on ? const Color(0xFF4F8A68) : Colors.grey)),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)),
                 ),
               );

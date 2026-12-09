@@ -16,7 +16,7 @@ class SkyPalette {
   final double glowY; // 0 top .. 1 bottom
   const SkyPalette(this.colors, {this.stars = false, required this.glow, this.glowY = .3});
 
-  static const night = SkyPalette([Color(0xFF070B1E), Color(0xFF111C44), Color(0xFF1B2A5C), Color(0xFF0B1230)],
+  static const night = SkyPalette([Color(0xFF070B1E), Color(0xFF111C44), Color(0xFF5A6EA0), Color(0xFF4A5C8C)],
       stars: true, glow: Color(0xFFE9E4C8), glowY: .25);
   static const dawn = SkyPalette([Color(0xFF14204A), Color(0xFF34407A), Color(0xFF8E6A9E), Color(0xFFE59A7A)],
       stars: true, glow: Color(0xFFFFC98A), glowY: .9);

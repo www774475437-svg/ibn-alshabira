@@ -186,7 +186,7 @@ class _BenefitImageScreenState extends State<BenefitImageScreen> {
               gradient: const LinearGradient(
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
-                colors: [Color(0xFF0B2230), Color(0xFF16404B), Color(0xFF235A63)],
+                colors: [Color(0xFF3D6E80), Color(0xFF457F84), Color(0xFF4F8A8A)],
               ),
               border: Border.all(color: kGold.withValues(alpha: .8), width: 1.4),
             ),

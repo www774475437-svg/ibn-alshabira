@@ -73,7 +73,7 @@ class HijriScreen extends StatelessWidget {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            gradient: const LinearGradient(colors: [Color(0xFF0B2230), Color(0xFF16404B), Color(0xFF2E6B73)]),
+            gradient: const LinearGradient(colors: [Color(0xFF3D6E80), Color(0xFF457F84), Color(0xFF559090)]),
           ),
           child: Column(children: [
             Text(wd[today.weekday - 1], style: const TextStyle(color: Colors.white70)),

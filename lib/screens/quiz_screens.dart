@@ -21,7 +21,7 @@ void _toast(BuildContext context, String text, {bool ok = true}) {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
         duration: const Duration(seconds: 2),
-        backgroundColor: ok ? const Color(0xFF2E7D32) : const Color(0xFFB3261E),
+        backgroundColor: ok ? const Color(0xFF4F8A68) : const Color(0xFFB3261E),
         content: Text(text)));
 }
 
@@ -159,8 +159,8 @@ class _QuizHomeScreenState extends State<QuizHomeScreen> {
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                   minimumSize: const Size.fromHeight(48),
-                                  foregroundColor: const Color(0xFF2E7D32),
-                                  side: const BorderSide(color: Color(0xFF2E7D32))),
+                                  foregroundColor: const Color(0xFF4F8A68),
+                                  side: const BorderSide(color: Color(0xFF4F8A68))),
                               icon: const Icon(Icons.fact_check_outlined),
                               label: const Text('مراجعة ما أجبت عنه'),
                               onPressed: () => Navigator.of(context)
@@ -315,7 +315,7 @@ class _ScoreHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(colors: [brand, Color.lerp(brand, Colors.black, .35)!]),
+        gradient: LinearGradient(colors: [brand, Color.lerp(brand, Colors.black, .12)!]),
         border: Border.all(color: kGold.withValues(alpha: .7)),
       ),
       child: Column(children: [
@@ -468,7 +468,7 @@ class _QuizCategoryScreenState extends State<QuizCategoryScreen> {
                 child: next == null
                     ? Card(
                         margin: EdgeInsets.zero,
-                        color: const Color(0xFF2E7D32),
+                        color: const Color(0xFF4F8A68),
                         child: ListTile(
                           leading: const Icon(Icons.workspace_premium, color: kGold, size: 32),
                           title: Text('أتممت أسئلة «${widget.cat.name}»',
@@ -549,7 +549,7 @@ class _QTile extends StatelessWidget {
     return ListTile(
       leading: Icon(
         m == null ? Icons.radio_button_unchecked : (m.ok ? Icons.check_circle : Icons.cancel),
-        color: m == null ? Colors.grey : (m.ok ? const Color(0xFF2E7D32) : const Color(0xFFC62828)),
+        color: m == null ? Colors.grey : (m.ok ? const Color(0xFF4F8A68) : const Color(0xFFC62828)),
       ),
       title: Text(q.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(height: 1.5)),
       subtitle: Text(tags.join(' · '), style: const TextStyle(fontSize: 12)),
@@ -784,19 +784,19 @@ class _QuestionScreenState extends State<QuestionScreen> {
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: ok ? const Color(0xFF2E7D32) : const Color(0xFFC62828), width: 2),
+                  border: Border.all(color: ok ? const Color(0xFF4F8A68) : const Color(0xFFC62828), width: 2),
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     Icon(ok ? Icons.check_circle : Icons.cancel,
-                        color: ok ? const Color(0xFF2E7D32) : const Color(0xFFC62828), size: 30),
+                        color: ok ? const Color(0xFF4F8A68) : const Color(0xFFC62828), size: 30),
                     const SizedBox(width: 8),
                     Text(ok ? 'أحسنت، جوابك صحيح' : (chosen == -1 && q.type != QuizType.order ? 'انتهى الوقت' : 'جوابك خطأ'),
                         style: TextStyle(
                             fontFamily: 'Tajawal',
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: ok ? const Color(0xFF2E7D32) : const Color(0xFFC62828))),
+                            color: ok ? const Color(0xFF4F8A68) : const Color(0xFFC62828))),
                   ]),
                   if (!ok && q.type != QuizType.order)
                     Padding(
@@ -805,7 +805,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
                         const TextSpan(text: 'الجواب الصحيح: ', style: TextStyle(fontWeight: FontWeight.bold)),
                         TextSpan(
                             text: [for (final i in q.rightSet) if (i < _options.length) _options[i]].join('، '),
-                            style: const TextStyle(color: Color(0xFF2E7D32), fontWeight: FontWeight.bold)),
+                            style: const TextStyle(color: Color(0xFF4F8A68), fontWeight: FontWeight.bold)),
                       ]), style: const TextStyle(fontSize: 16, height: 1.7)),
                     ),
                   if (pct != null)
@@ -1050,7 +1050,7 @@ class _ChoiceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = state == 1
-        ? const Color(0xFF2E7D32)
+        ? const Color(0xFF4F8A68)
         : state == 2
             ? const Color(0xFFC62828)
             : state == 3
@@ -1081,7 +1081,7 @@ class _ChoiceTile extends StatelessWidget {
                 child: Text('$pct٪', style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
               ),
             if (state == 3) const Icon(Icons.check_box, color: kGold),
-            if (state == 1) const Icon(Icons.check_circle, color: Color(0xFF2E7D32)),
+            if (state == 1) const Icon(Icons.check_circle, color: Color(0xFF4F8A68)),
             if (state == 2) const Icon(Icons.cancel, color: Color(0xFFC62828)),
           ]),
         ),
@@ -1120,7 +1120,7 @@ class QuizOfDayCard extends StatelessWidget {
                 const Spacer(),
                 if (m != null)
                   Icon(m.ok ? Icons.check_circle : Icons.cancel,
-                      color: m.ok ? const Color(0xFF2E7D32) : const Color(0xFFC62828), size: 20),
+                      color: m.ok ? const Color(0xFF4F8A68) : const Color(0xFFC62828), size: 20),
               ]),
               const SizedBox(height: 6),
               Text(q.text,
@@ -1276,7 +1276,7 @@ class _QuizProfileScreenState extends State<QuizProfileScreen> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(22),
                   gradient: LinearGradient(
-                      colors: [brandColor(context), Color.lerp(brandColor(context), Colors.black, .4)!]),
+                      colors: [brandColor(context), Color.lerp(brandColor(context), Colors.black, .12)!]),
                   border: Border.all(color: kGold),
                 ),
                 child: Column(children: [
@@ -1373,7 +1373,7 @@ class _NickEditorState extends State<_NickEditor> {
         ),
         const SizedBox(width: 8),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2E7D32)),
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4F8A68)),
           onPressed: () async {
             await quiz.setProfile(nick: _ctrl.text);
             if (context.mounted) _toast(context, 'تم الحفظ');
@@ -1983,7 +1983,7 @@ class _QuestionEditorState extends State<QuestionEditor> {
               Expanded(
                 flex: 2,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2E7D32), minimumSize: const Size.fromHeight(48)),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4F8A68), minimumSize: const Size.fromHeight(48)),
                   onPressed: _busy
                       ? null
                       : () {
@@ -2005,8 +2005,8 @@ class QuizCatsManager extends StatelessWidget {
   const QuizCatsManager({super.key});
 
   static const palette = [
-    0xFF1F5E3B, 0xFF145A32, 0xFF2E6B73, 0xFF3B4A8C, 0xFF5B3A7A,
-    0xFF9C3D3D, 0xFFB0602A, 0xFF8E6B1E, 0xFF7A4A1E, 0xFF37474F,
+    0xFF4C8466, 0xFF4F8A68, 0xFF559090, 0xFF527BA6, 0xFF7A64A6,
+    0xFF9C3D3D, 0xFFC0813F, 0xFF8E6B1E, 0xFF7A4A1E, 0xFF37474F,
   ];
 
   Future<void> _edit(BuildContext context, QuizCat? c) async {
@@ -2148,7 +2148,7 @@ class QuizSuggestionsScreen extends StatelessWidget {
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(
                       tooltip: 'قبول وتعديل',
-                      icon: const Icon(Icons.check_circle_outline, color: Color(0xFF2E7D32)),
+                      icon: const Icon(Icons.check_circle_outline, color: Color(0xFF4F8A68)),
                       onPressed: () async {
                         final q = QuizQ(
                           id: '',
@@ -2223,7 +2223,7 @@ class ChallengeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         borderRadius: BorderRadius.circular(18),
-        color: const Color(0xFF7A1F1F),
+        color: const Color(0xFFA65A62),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: () => openChallenges(context),
@@ -2266,7 +2266,7 @@ class MySuggestionsScreen extends StatelessWidget {
               itemBuilder: (context, i) {
                 final st = '${l[i]['status'] ?? 'pending'}';
                 final (label, color) = switch (st) {
-                  'accepted' => ('مقبول ✅', const Color(0xFF2E7D32)),
+                  'accepted' => ('مقبول ✅', const Color(0xFF4F8A68)),
                   'rejected' => ('لم يُقبل', const Color(0xFFC62828)),
                   _ => ('قيد المراجعة', Colors.orange),
                 };
@@ -2313,7 +2313,7 @@ class QuizAnswersScreen extends StatelessWidget {
               for (final e in l)
                 ListTile(
                   leading: Icon(e['ok'] == true ? Icons.check_circle : Icons.cancel,
-                      color: e['ok'] == true ? const Color(0xFF2E7D32) : const Color(0xFFC62828)),
+                      color: e['ok'] == true ? const Color(0xFF4F8A68) : const Color(0xFFC62828)),
                   title: Text('${e['name'] ?? ''}'),
                   subtitle: Builder(builder: (_) {
                     final c = (e['choice'] as num?)?.toInt() ?? -1;
@@ -2591,7 +2591,7 @@ class _AiSuggestionsScreenState extends State<AiSuggestionsScreen> {
                         Text('${i == m['correct'] ? '✓' : '•'} ${(m['choices'] as List)[i]}',
                             style: TextStyle(
                                 height: 1.7,
-                                color: i == m['correct'] ? const Color(0xFF2E7D32) : null,
+                                color: i == m['correct'] ? const Color(0xFF4F8A68) : null,
                                 fontWeight: i == m['correct'] ? FontWeight.bold : null)),
                       if ('${m['explain'] ?? ''}'.isNotEmpty)
                         Padding(
@@ -2687,7 +2687,7 @@ class FridayCard extends StatelessWidget {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(18),
-                    gradient: const LinearGradient(colors: [Color(0xFF0E3B44), Color(0xFF1F5E3B)]),
+                    gradient: const LinearGradient(colors: [Color(0xFF3E7F7C), Color(0xFF4C8466)]),
                     border: Border.all(color: kGold),
                   ),
                   child: child,
@@ -2739,7 +2739,7 @@ class _RunSummary extends StatelessWidget {
     final good = run.right * 10 >= run.total * 8;
     return Card(
       margin: const EdgeInsets.only(top: 16),
-      color: const Color(0xFF0E3B44),
+      color: const Color(0xFF3E7F7C),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(children: [
@@ -2793,7 +2793,7 @@ class MyRightScreen extends StatelessWidget {
           list: Quiz.instance.rightOnes,
           empty: 'لم تجب عن أسئلة بعد.',
           button: 'راجعها سؤالاً بعد سؤال',
-          color: const Color(0xFF2E7D32),
+          color: const Color(0xFF4F8A68),
         ),
       );
 }
@@ -2826,7 +2826,7 @@ class _ReviewList extends StatelessWidget {
                           : Text('الصحيح: ${q.type == QuizType.trueFalse ? (q.correct == 0 ? 'صح' : 'خطأ') : q.choices[q.correct]}',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Color(0xFF2E7D32))),
+                              style: const TextStyle(color: Color(0xFF4F8A68))),
                       onTap: () => startPractice(context, [q]),
                     ),
                   ),

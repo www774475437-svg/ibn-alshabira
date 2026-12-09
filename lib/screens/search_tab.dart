@@ -214,7 +214,7 @@ class _SearchTabState extends State<SearchTab> {
               width: double.infinity,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF2E7D32), foregroundColor: Colors.white),
+                    backgroundColor: const Color(0xFF4F8A68), foregroundColor: Colors.white),
                 icon: const Icon(Icons.manage_search),
                 label: const Text('بحث الفتاوى من كتب الثقات بالذكاء الاصطناعي'),
                 onPressed: () => Navigator.of(context)

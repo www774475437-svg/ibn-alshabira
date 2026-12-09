@@ -33,7 +33,7 @@ class BookMark {
   BookMark(this.book, this.bookTitle, this.page, this.color, this.note, this.at);
 
   static const names = ['فائدة', 'مسألة', 'للمراجعة'];
-  static const colors = [Color(0xFF2E7D32), Color(0xFFF9A825), Color(0xFFC62828)];
+  static const colors = [Color(0xFF4F8A68), Color(0xFFF9A825), Color(0xFFC62828)];
 
   Map<String, dynamic> toJson() =>
       {'b': book, 't': bookTitle, 'p': page, 'c': color, 'n': note, 'at': at.millisecondsSinceEpoch};
@@ -379,7 +379,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
             ),
             const SizedBox(height: 10),
             FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2E7D32)),
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4F8A68)),
                 onPressed: () => Navigator.pop(c, true),
                 child: const Text('حفظ')),
           ]),
@@ -393,7 +393,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
     if (mounted) {
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          backgroundColor: Color(0xFF2E7D32), duration: Duration(seconds: 1), content: Text('تم الحفظ')));
+          backgroundColor: Color(0xFF4F8A68), duration: Duration(seconds: 1), content: Text('تم الحفظ')));
     }
   }
 

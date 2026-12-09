@@ -8,12 +8,12 @@ class WidgetsScreen extends StatelessWidget {
   const WidgetsScreen({super.key});
 
   static const _colors = {
-    'prayer': [Color(0xFF070B1E), Color(0xFF1B2A5C), Color(0xFF3A86C8)],
-    'answer': [Color(0xFF0B2230), Color(0xFF16404B), Color(0xFF2E6B73)],
-    'dhikr': [Color(0xFF082E22), Color(0xFF14532D), Color(0xFF2F7A4D)],
+    'prayer': [Color(0xFF070B1E), Color(0xFF5A6EA0), Color(0xFF3A86C8)],
+    'answer': [Color(0xFF3D6E80), Color(0xFF457F84), Color(0xFF559090)],
+    'dhikr': [Color(0xFF082E22), Color(0xFF4F8A68), Color(0xFF2F7A4D)],
     'read': [Color(0xFF3A2A0C), Color(0xFF7A5A22), Color(0xFFC9A54C)],
-    'quiz': [Color(0xFF0B1230), Color(0xFF1B2A5C), Color(0xFF3A2E6B)],
-    'tour': [Color(0xFF0B2230), Color(0xFF16404B), Color(0xFF2E6B73)],
+    'quiz': [Color(0xFF4A5C8C), Color(0xFF5A6EA0), Color(0xFF7A64A6)],
+    'tour': [Color(0xFF3D6E80), Color(0xFF457F84), Color(0xFF559090)],
   };
 
   static const _icons = {

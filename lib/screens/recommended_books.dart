@@ -181,7 +181,7 @@ class _RecommendedBooksScreenState extends State<RecommendedBooksScreen> {
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(12),
                                   gradient: LinearGradient(
-                                      colors: [brandColor(context), Color.lerp(brandColor(context), Colors.black, .3)!]),
+                                      colors: [brandColor(context), Color.lerp(brandColor(context), Colors.black, .12)!]),
                                   border: Border.all(color: kGold.withValues(alpha: .6)),
                                 ),
                                 child: const Icon(Icons.menu_book_rounded, color: kGold),

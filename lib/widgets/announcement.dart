@@ -11,7 +11,7 @@ const annColors = <String, (Color, String)>{
   'red': (Color(0xFFB3261E), 'أحمر'),
   'yellow': (Color(0xFFF2C230), 'أصفر'),
   'pink': (Color(0xFFD63384), 'وردي'),
-  'green': (Color(0xFF2E7D32), 'أخضر'),
+  'green': (Color(0xFF4F8A68), 'أخضر'),
   'blue': (Color(0xFF1565C0), 'أزرق'),
 };
 

@@ -72,7 +72,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(22),
-                  gradient: const LinearGradient(colors: [Color(0xFF0E3B44), Color(0xFF1F5E3B)]),
+                  gradient: const LinearGradient(colors: [Color(0xFF3E7F7C), Color(0xFF4C8466)]),
                   border: Border.all(color: kGold),
                 ),
                 child: Column(children: [
@@ -81,7 +81,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     backgroundColor: kGold,
                     child: CircleAvatar(
                       radius: 35,
-                      backgroundColor: const Color(0xFF0E3B44),
+                      backgroundColor: const Color(0xFF3E7F7C),
                       backgroundImage: u?.photoURL != null ? NetworkImage(u!.photoURL!) : null,
                       child: u?.photoURL == null ? const Icon(Icons.person, size: 40, color: kGold) : null,
                     ),
@@ -332,7 +332,7 @@ class ProfileView extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
-          gradient: const LinearGradient(colors: [Color(0xFF0E3B44), Color(0xFF1F5E3B)]),
+          gradient: const LinearGradient(colors: [Color(0xFF3E7F7C), Color(0xFF4C8466)]),
           border: Border.all(color: kGold),
         ),
         child: Column(children: [
@@ -392,12 +392,12 @@ class ProfileView extends StatelessWidget {
         crossAxisSpacing: 8,
         childAspectRatio: 1.15,
         children: [
-          box('أيام متتالية', n('d'), Icons.local_fire_department, const Color(0xFFB0602A)),
-          box('أجوبة قرأها', n('rd'), Icons.menu_book, const Color(0xFF0E3B44)),
-          box('أسئلة أصابها', n('r'), Icons.check_circle, const Color(0xFF2E7D32)),
-          box('تحديات لعبها', n('cp'), Icons.bolt, const Color(0xFF7A1F1F)),
+          box('أيام متتالية', n('d'), Icons.local_fire_department, const Color(0xFFC0813F)),
+          box('أجوبة قرأها', n('rd'), Icons.menu_book, const Color(0xFF3E7F7C)),
+          box('أسئلة أصابها', n('r'), Icons.check_circle, const Color(0xFF4F8A68)),
+          box('تحديات لعبها', n('cp'), Icons.bolt, const Color(0xFFA65A62)),
           box('فاز فيها', n('cw'), Icons.emoji_events, const Color(0xFF9C7A1E)),
-          box('تسجيلات سمعها', n('ls'), Icons.headphones, const Color(0xFF3B4A8C)),
+          box('تسجيلات سمعها', n('ls'), Icons.headphones, const Color(0xFF527BA6)),
         ],
       ),
       if (Tour.instance.winsOf(int.tryParse('$no') ?? 0) > 0)
@@ -553,7 +553,7 @@ class _FollowingScreenState extends State<FollowingScreen> {
             final name = '${m?['n'] ?? ''}'.trim();
             final friend = pr.isFriend(no);
             return ListTile(
-              leading: const CircleAvatar(backgroundColor: Color(0xFF0E3B44), child: Icon(Icons.person, color: kGold)),
+              leading: const CircleAvatar(backgroundColor: Color(0xFF3E7F7C), child: Icon(Icons.person, color: kGold)),
               title: Text(name.isEmpty ? 'رقم $no' : name, style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text(m == null
                   ? 'لم يتحدّث ملفه بعد'
@@ -768,7 +768,7 @@ class _LeadersHomeCardState extends State<LeadersHomeCard> {
               child: Ink(
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                      begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF0E3B44), Color(0xFF1F5E3B)]),
+                      begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3E7F7C), Color(0xFF4C8466)]),
                 ),
                 child: InkWell(
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeaderboardScreen())),
@@ -819,10 +819,10 @@ class _MyThings extends StatelessWidget {
   Widget build(BuildContext context) {
     void go(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     final items = <(IconData, String, Color, VoidCallback)>[
-      (Icons.bar_chart_rounded, 'قراءتي', const Color(0xFF1F5E3B), () => go(const MyReadingScreen())),
+      (Icons.bar_chart_rounded, 'قراءتي', const Color(0xFF4C8466), () => go(const MyReadingScreen())),
       (Icons.bookmark_rounded, 'محفوظاتي', const Color(0xFF8E6B1E), () => go(const FavoritesTab())),
-      (Icons.lightbulb_outline, 'فوائدي', const Color(0xFF0E3B44), () => go(const MyBenefitsScreen())),
-      (Icons.bookmarks_outlined, 'علاماتي الصوتية', const Color(0xFF3B4A8C), () => go(const AudioMarksScreen())),
+      (Icons.lightbulb_outline, 'فوائدي', const Color(0xFF3E7F7C), () => go(const MyBenefitsScreen())),
+      (Icons.bookmarks_outlined, 'علاماتي الصوتية', const Color(0xFF527BA6), () => go(const AudioMarksScreen())),
       (Icons.contact_support_outlined, 'أسئلتي للشيخ', const Color(0xFF6B3E26), () => go(const AskScreen())),
       (Icons.manage_accounts_outlined, 'حسابي', const Color(0xFF455A64), () => go(const AccountScreen())),
     ];
@@ -871,59 +871,47 @@ class MyPageCard extends StatelessWidget {
               : quiz.showName && quiz.nick.trim().isNotEmpty
                   ? quiz.nick.trim()
                   : (u.displayName ?? 'رقم ${askerNo(u.uid)}');
+          // Like the account row at the top of the phone's settings.
           return Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            child: Material(
-              borderRadius: BorderRadius.circular(22),
-              clipBehavior: Clip.antiAlias,
-              elevation: 3,
-              child: InkWell(
-                onTap: () => u == null
-                    ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen()))
-                    : openDashboard(context),
-                child: Ink(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: isCalm(context)
-                          ? [brandColor(context), Color.lerp(brandColor(context), const Color(0xFF8A5E24), .55)!]
-                          : const [Color(0xFF0E3B44), Color(0xFF1F5E3B)],
-                    ),
-                    border: Border.all(color: kGold),
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: Row(children: [
-                    CircleAvatar(
-                      radius: 32,
-                      backgroundColor: kGold,
-                      child: CircleAvatar(
-                        radius: 29,
-                        backgroundColor: const Color(0xFF0E3B44),
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+            child: Pulse(
+              low: .97,
+              child: Material(
+                color: Pal.card(context),
+                borderRadius: BorderRadius.circular(24),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => u == null
+                      ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen()))
+                      : openDashboard(context),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(children: [
+                      CircleAvatar(
+                        radius: 30,
+                        backgroundColor: Tint.gray.withValues(alpha: .25),
                         backgroundImage: u?.photoURL != null ? NetworkImage(u!.photoURL!) : null,
-                        child: u?.photoURL == null ? const Icon(Icons.person, size: 32, color: kGold) : null,
+                        child: u?.photoURL == null ? const Icon(Icons.person_rounded, size: 34, color: Colors.white) : null,
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('صفحتي', style: TextStyle(color: kGold, fontSize: 12.5, fontWeight: FontWeight.bold)),
-                        Text(name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontFamily: 'Tajawal', color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 4),
-                        Text(
-                            u == null
-                                ? 'نقاطك وقراءتك وفوائدك ومحفوظاتك في مكان واحد'
-                                : '${Progress.points} نقطة · قرأت ${Repository.instance.readThisMonth} هذا الشهر',
-                            style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
-                      ]),
-                    ),
-                    const Icon(Icons.chevron_left, color: Colors.white),
-                  ]),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontFamily: 'Tajawal', color: Pal.ink(context), fontSize: 18, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 3),
+                          Text(
+                              u == null
+                                  ? 'صفحتك: نقاطك وقراءتك وفوائدك ومحفوظاتك في مكان واحد'
+                                  : 'صفحتي · ${Progress.points} نقطة · قرأت ${Repository.instance.readThisMonth} هذا الشهر',
+                              style: TextStyle(color: Pal.muted(context), fontSize: 12.5, height: 1.4)),
+                        ]),
+                      ),
+                      Icon(Icons.chevron_left_rounded, color: Pal.ink(context).withValues(alpha: .3)),
+                    ]),
+                  ),
                 ),
               ),
             ),

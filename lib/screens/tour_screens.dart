@@ -14,7 +14,7 @@ void _say(BuildContext context, String text, {bool ok = true}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-        backgroundColor: ok ? const Color(0xFF2E7D32) : const Color(0xFFB3261E),
+        backgroundColor: ok ? const Color(0xFF4F8A68) : const Color(0xFFB3261E),
         duration: const Duration(seconds: 3),
         content: Text(text)));
 }
@@ -35,7 +35,7 @@ String _localTime(DateTime utc) {
   return '$h:${_two(l.minute)} ${l.hour < 12 ? 'صباحاً' : 'مساءً'}';
 }
 
-const _green = Color(0xFF2E7D32);
+const _green = Color(0xFF4F8A68);
 
 // ====================================================================== home card
 /// On the home page: the next tournament with a countdown, and for the
@@ -108,7 +108,7 @@ class _TourHomeCardState extends State<TourHomeCard> {
                 child: Container(
                   padding: const EdgeInsets.all(14),
                   decoration: const BoxDecoration(
-                    gradient: LinearGradient(colors: [Color(0xFF0B3D2E), Color(0xFF14532D)]),
+                    gradient: LinearGradient(colors: [Color(0xFF467E66), Color(0xFF4F8A68)]),
                   ),
                   child: Row(children: [
                     const Icon(Icons.emoji_events, color: kGold, size: 42),

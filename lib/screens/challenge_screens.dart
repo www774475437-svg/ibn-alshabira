@@ -23,7 +23,7 @@ void _say(BuildContext context, String text, {bool ok = true}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-        backgroundColor: ok ? const Color(0xFF2E7D32) : const Color(0xFFB3261E),
+        backgroundColor: ok ? const Color(0xFF4F8A68) : const Color(0xFFB3261E),
         duration: const Duration(seconds: 3),
         content: Text(text)));
 }
@@ -261,7 +261,7 @@ class _ChallengeHomeState extends State<ChallengeHome> {
               ),
             // «تحدّي اليوم»: the same five questions for everyone today.
             Card(
-              color: const Color(0xFF3A2E6B).withValues(alpha: .14),
+              color: const Color(0xFF7A64A6).withValues(alpha: .14),
               child: ListTile(
                 leading: const Icon(Icons.today, color: Color(0xFF6A5ACD), size: 34),
                 title: const Text('تحدّي اليوم', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
@@ -290,7 +290,7 @@ class _ChallengeHomeState extends State<ChallengeHome> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(22),
-                gradient: const LinearGradient(colors: [Color(0xFF7A1F1F), Color(0xFFB0602A)]),
+                gradient: const LinearGradient(colors: [Color(0xFFA65A62), Color(0xFFC0813F)]),
                 border: Border.all(color: kGold),
               ),
               child: Column(children: [
@@ -351,7 +351,7 @@ class _ChallengeHomeState extends State<ChallengeHome> {
             Row(children: [
               Expanded(
                 child: FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), backgroundColor: const Color(0xFF7A1F1F)),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), backgroundColor: const Color(0xFFA65A62)),
                   icon: const Icon(Icons.person),
                   label: const Text('تحدٍّ فردي'),
                   onPressed: _busy || !signed ? null : () => _create('duel'),
@@ -360,7 +360,7 @@ class _ChallengeHomeState extends State<ChallengeHome> {
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), backgroundColor: const Color(0xFFB0602A)),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), backgroundColor: const Color(0xFFC0813F)),
                   icon: const Icon(Icons.groups),
                   label: const Text('تحدٍّ جماعي'),
                   onPressed: _busy || !signed ? null : () => _create('group'),
@@ -603,13 +603,13 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFF2E7D32).withValues(alpha: .12),
+            color: const Color(0xFF4F8A68).withValues(alpha: .12),
             borderRadius: BorderRadius.circular(14),
           ),
           child: const Column(children: [
-            Icon(Icons.check_circle, color: Color(0xFF2E7D32), size: 34),
+            Icon(Icons.check_circle, color: Color(0xFF4F8A68), size: 34),
             SizedBox(height: 4),
-            Text('دخلتَ الغرفة', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 20, color: Color(0xFF2E7D32))),
+            Text('دخلتَ الغرفة', style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 20, color: Color(0xFF4F8A68))),
             Text('انتظر حتى يبدأ صاحب التحدّي، أو حتى ينتهي الوقت فيبدأ وحده.',
                 textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 12.5)),
           ]),
@@ -618,7 +618,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
       Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: c.empty ? Colors.orange.withValues(alpha: .12) : const Color(0xFF2E7D32).withValues(alpha: .12),
+          color: c.empty ? Colors.orange.withValues(alpha: .12) : const Color(0xFF4F8A68).withValues(alpha: .12),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(children: [
@@ -627,7 +627,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
                   fontFamily: 'Tajawal',
                   fontWeight: FontWeight.bold,
                   fontSize: 20,
-                  color: c.empty ? Colors.orange.shade800 : const Color(0xFF2E7D32))),
+                  color: c.empty ? Colors.orange.shade800 : const Color(0xFF4F8A68))),
           Text(c.empty ? 'إن لم يدخل أحد قبل انتهاء الوقت يُلغى التحدي ولا يُحسب من تحدياتك' : 'في الغرفة ${c.players.length} من ${c.max}',
               textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 12.5)),
         ]),
@@ -717,7 +717,7 @@ class _ChallengeRoomState extends State<ChallengeRoom> {
     final draw = r.length > 1 && r[0].score == r[1].score && r[0].ms == r[1].ms;
     return [
       Card(
-        color: const Color(0xFF2E7D32),
+        color: const Color(0xFF4F8A68),
         margin: EdgeInsets.zero,
         child: ListTile(
           leading: const Icon(Icons.emoji_events, color: kGold, size: 36),
@@ -1164,11 +1164,11 @@ class _MyMistakes extends StatelessWidget {
                   Text(q.text, style: const TextStyle(fontWeight: FontWeight.bold, height: 1.6)),
                   const SizedBox(height: 6),
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Icon(Icons.check_circle, color: Color(0xFF2E7D32), size: 18),
+                    const Icon(Icons.check_circle, color: Color(0xFF4F8A68), size: 18),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(q.correct < q.choices.length ? q.choices[q.correct] : '',
-                          style: const TextStyle(color: Color(0xFF2E7D32), height: 1.6)),
+                          style: const TextStyle(color: Color(0xFF4F8A68), height: 1.6)),
                     ),
                   ]),
                   SourceBookButton(bookId: q.book, strong: true),

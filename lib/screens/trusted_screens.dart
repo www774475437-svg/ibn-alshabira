@@ -108,33 +108,13 @@ class TrustedScholarsScreen extends StatelessWidget {
           return ListView(
             padding: EdgeInsets.fromLTRB(12, 12, 12, 24 + barRoom(context)),
             children: [
-              Material(
-                color: const Color(0xFF2E7D32),
-                borderRadius: BorderRadius.circular(18),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const TrustedFatwaScreen())),
-                  child: const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        Icon(Icons.manage_search_rounded, color: Colors.white, size: 30),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Text('بحث الفتاوى من كتب الثقات\nباستخدام الذكاء الاصطناعي',
-                              style: TextStyle(
-                                  fontFamily: 'Tajawal',
-                                  color: Colors.white,
-                                  fontSize: 17,
-                                  height: 1.5,
-                                  fontWeight: FontWeight.bold)),
-                        ),
-                        Icon(Icons.chevron_left, color: Colors.white),
-                      ],
-                    ),
-                  ),
-                ),
+              SoftTile(
+                icon: Icons.manage_search_rounded,
+                color: Tint.brown,
+                title: 'بحث الفتاوى من كتب الثقات',
+                subtitle: 'باستخدام الذكاء الاصطناعي',
+                margin: EdgeInsets.zero,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrustedFatwaScreen())),
               ),
               const SizedBox(height: 10),
               for (final s in list)
@@ -142,11 +122,7 @@ class TrustedScholarsScreen extends StatelessWidget {
                   margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    leading: CircleAvatar(
-                      radius: 24,
-                      backgroundColor: kGold.withValues(alpha: 0.18),
-                      child: Icon(Icons.person_outline, color: kGoldChip),
-                    ),
+                    leading: const SoftIcon(Icons.person_rounded, Tint.teal, size: 44),
                     title: Text(s.name,
                         style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 17)),
                     subtitle: Text([
@@ -788,7 +764,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
           const SizedBox(height: 8),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF2E7D32), foregroundColor: Colors.white, minimumSize: const Size(0, 48)),
+                backgroundColor: const Color(0xFF4F8A68), foregroundColor: Colors.white, minimumSize: const Size(0, 48)),
             icon: const Icon(Icons.search),
             label: const Text('ابحث في كتب المشايخ', style: TextStyle(fontSize: 16)),
             onPressed: _busy ? null : _search,
@@ -971,7 +947,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: const Color(0xFF2E7D32).withValues(alpha: 0.14),
+          color: const Color(0xFF4F8A68).withValues(alpha: 0.14),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Text(f.title,
@@ -1051,7 +1027,7 @@ class _TrustedFatwaScreenState extends State<TrustedFatwaScreen> {
         // The scholar's own words: framed in green, apart from the AI's words in gold.
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Color(0xFF2E7D32), width: 1.4),
+          side: const BorderSide(color: Color(0xFF4F8A68), width: 1.4),
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),

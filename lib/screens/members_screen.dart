@@ -72,14 +72,14 @@ class _MembersTabState extends State<MembersTab> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                     child: Row(children: [
-                      _Stat('المسجّلون', '${ms.list.length}', Icons.groups, const Color(0xFF0E3B44)),
+                      _Stat('المسجّلون', '${ms.list.length}', Icons.groups, const Color(0xFF3E7F7C)),
                       const SizedBox(width: 8),
-                      _Stat('جدد اليوم', '${ms.joinedSince(today)}', Icons.person_add, const Color(0xFF2E7D32)),
+                      _Stat('جدد اليوم', '${ms.joinedSince(today)}', Icons.person_add, const Color(0xFF4F8A68)),
                       const SizedBox(width: 8),
                       _Stat('هذا الأسبوع', '${ms.joinedSince(today.subtract(const Duration(days: 6)))}', Icons.date_range,
                           const Color(0xFF8E6B1E)),
                       const SizedBox(width: 8),
-                      _Stat('نشطون اليوم', '$activeToday', Icons.bolt, const Color(0xFF7A1F1F)),
+                      _Stat('نشطون اليوم', '$activeToday', Icons.bolt, const Color(0xFFA65A62)),
                     ]),
                   ),
                   Padding(
@@ -168,7 +168,7 @@ class _MemberTile extends StatelessWidget {
     ];
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: m.seq <= 3 ? kGold : const Color(0xFF0E3B44),
+        backgroundColor: m.seq <= 3 ? kGold : const Color(0xFF3E7F7C),
         child: FittedBox(
           child: Padding(
             padding: const EdgeInsets.all(4),
@@ -189,7 +189,7 @@ class _MemberTile extends StatelessWidget {
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         IconButton(
           tooltip: 'راسله',
-          icon: const Icon(Icons.chat_bubble_outline, color: Color(0xFF2E7D32)),
+          icon: const Icon(Icons.chat_bubble_outline, color: Color(0xFF4F8A68)),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => AskerChatScreen(uid: m.uid, label: askerLabel({'uid': m.uid, 'name': m.name})))),
         ),
@@ -258,7 +258,7 @@ class _MemberScreenState extends State<MemberScreen> {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(20),
                       gradient: const LinearGradient(
-                          begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF0E3B44), Color(0xFF1F5E3B)]),
+                          begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3E7F7C), Color(0xFF4C8466)]),
                     ),
                     child: Column(children: [
                       CircleAvatar(
@@ -295,16 +295,16 @@ class _MemberScreenState extends State<MemberScreen> {
                       crossAxisSpacing: 8,
                       childAspectRatio: 1.15,
                       children: [
-                        _Box('أيام متتالية', m.n('days'), Icons.local_fire_department, const Color(0xFFB0602A)),
-                        _Box('أجوبة قرأها', m.n('reads'), Icons.menu_book, const Color(0xFF0E3B44)),
-                        _Box('قرأ هذا الشهر', m.n('month'), Icons.calendar_month, const Color(0xFF2E6B73)),
-                        _Box('أسئلة صحيحة', m.n('right'), Icons.check_circle, const Color(0xFF2E7D32)),
+                        _Box('أيام متتالية', m.n('days'), Icons.local_fire_department, const Color(0xFFC0813F)),
+                        _Box('أجوبة قرأها', m.n('reads'), Icons.menu_book, const Color(0xFF3E7F7C)),
+                        _Box('قرأ هذا الشهر', m.n('month'), Icons.calendar_month, const Color(0xFF559090)),
+                        _Box('أسئلة صحيحة', m.n('right'), Icons.check_circle, const Color(0xFF4F8A68)),
                         _Box('أسئلة خاطئة', m.n('wrong'), Icons.cancel, const Color(0xFFC62828)),
                         _Box('نقاطه', m.n('pts'), Icons.stars, const Color(0xFF8E6B1E)),
-                        _Box('تحديات لعبها', m.n('chPlayed'), Icons.bolt, const Color(0xFF7A1F1F)),
+                        _Box('تحديات لعبها', m.n('chPlayed'), Icons.bolt, const Color(0xFFA65A62)),
                         _Box('فاز فيها', m.n('chWins'), Icons.emoji_events, const Color(0xFF9C7A1E)),
-                        _Box('تسجيلات سمعها', m.n('listens'), Icons.headphones, const Color(0xFF3B4A8C)),
-                        _Box('صفحات حفظها', m.n('hifz'), Icons.auto_stories, const Color(0xFF145A32)),
+                        _Box('تسجيلات سمعها', m.n('listens'), Icons.headphones, const Color(0xFF527BA6)),
+                        _Box('صفحات حفظها', m.n('hifz'), Icons.auto_stories, const Color(0xFF4F8A68)),
                       ],
                     ),
                     const SizedBox(height: 14),

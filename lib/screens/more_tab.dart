@@ -68,7 +68,7 @@ class MoreTab extends StatelessWidget {
               icon: Icons.spa_outlined,
               title: 'الأذكار',
               subtitle: 'مختصر الأذكار للشيخ، وعدّاد التسبيح',
-              color: const Color(0xFF2E7D32),
+              color: const Color(0xFF4F8A68),
               onTap: () =>
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdhkarScreen())),
             ),
@@ -114,7 +114,7 @@ class MoreTab extends StatelessWidget {
               icon: Icons.quiz_outlined,
               title: 'الأسئلة والأجوبة',
               subtitle: 'اختبر علمك بأسئلة الشيخ، والمتصدرون',
-              color: const Color(0xFF3B4A8C),
+              color: const Color(0xFF527BA6),
               onTap: () => openQuiz(context),
             ),
             // A small gold strip: channels and accounts of the sheikh and of those the staff add.
@@ -632,7 +632,6 @@ class _BigCard extends StatelessWidget {
 
   /// The calm look: one white card; the colour lives only in the icon's square.
   Widget _calm(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final tint = color == kGold ? const Color(0xFFB08A2E) : color;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
@@ -647,12 +646,7 @@ class _BigCard extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                 child: Row(children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(color: tint.withValues(alpha: dark ? .22 : .13), borderRadius: BorderRadius.circular(15)),
-                    child: Icon(icon, color: dark ? Color.lerp(tint, Colors.white, .35) : tint, size: 26),
-                  ),
+                  SoftIcon(icon, softOf(tint), size: 46),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -775,7 +769,7 @@ class _ReaderStatsState extends State<ReaderStats> {
             gradient: LinearGradient(
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
-              colors: [Color(0xFF7A5A12), Color(0xFFB8913A), Color(0xFF1F5E3B)],
+              colors: [Color(0xFF9A6B34), Color(0xFFB8913A), Color(0xFF4C8466)],
               stops: [0, .45, 1],
             ),
           ),
@@ -884,14 +878,7 @@ class _IconBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme.primary;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      width: 34,
-      height: 34,
-      decoration: BoxDecoration(color: c.withValues(alpha: dark ? .18 : .12), borderRadius: BorderRadius.circular(10)),
-      child: Icon(icon, color: c, size: 20),
-    );
+    return SoftIcon(icon, softForIcon(icon), size: 32);
   }
 }
 

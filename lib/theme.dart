@@ -250,7 +250,7 @@ ThemeData _calmTheme(bool dark, String fontFamily) {
     fontFamily: fontFamily.isEmpty ? null : fontFamily,
     colorScheme: scheme,
     scaffoldBackgroundColor: bg,
-    extensions: [BrandColors(brand: dark ? const Color(0xFF2A2218) : kCalmBrownDark, calm: true)],
+    extensions: [BrandColors(brand: dark ? const Color(0xFF3A2F22) : const Color(0xFF86643A), calm: true)],
     appBarTheme: AppBarTheme(
       centerTitle: false,
       backgroundColor: bg,
@@ -593,3 +593,28 @@ class SoftHeader extends StatelessWidget {
 /// Room under a page for the floating glass bar, so its last lines pass
 /// under the bar and can still be read.
 double barRoom(BuildContext context) => MediaQuery.paddingOf(context).bottom;
+
+/// The soft colour nearest to a strong one (by hue), so old colours
+/// become calm ones everywhere.
+Color softOf(Color c) {
+  const all = [Tint.brown, Tint.green, Tint.blue, Tint.purple, Tint.teal, Tint.rose, Tint.orange];
+  final h = HSVColor.fromColor(c);
+  if (h.saturation < .12) return Tint.gray;
+  Color best = Tint.brown;
+  var bestD = 999.0;
+  for (final t in all) {
+    final d0 = (HSVColor.fromColor(t).hue - h.hue).abs();
+    final d = d0 > 180 ? 360 - d0 : d0;
+    if (d < bestD) {
+      bestD = d;
+      best = t;
+    }
+  }
+  return best;
+}
+
+/// A soft colour picked from an icon, so a list of rows gets varied, calm colours.
+Color softForIcon(IconData icon) {
+  const all = [Tint.brown, Tint.green, Tint.blue, Tint.purple, Tint.teal, Tint.rose, Tint.orange];
+  return all[icon.codePoint % all.length];
+}

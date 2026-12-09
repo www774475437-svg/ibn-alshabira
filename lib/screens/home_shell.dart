@@ -501,19 +501,14 @@ class _SideBar extends StatelessWidget {
   const _SideBar(
       {required this.ids, required this.index, required this.dest, required this.onTap, required this.onSearch});
 
-  static const _gold = Color(0xFFF1D592);
-
   @override
   Widget build(BuildContext context) {
     return Container(
       width: 264,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF0E3B42), Color(0xFF0A2C31)],
-        ),
-        border: BorderDirectional(end: BorderSide(color: Color(0x66C9A253))),
+      // A light side panel, as in the iPad's own apps.
+      decoration: BoxDecoration(
+        color: Pal.dark(context) ? const Color(0xFF1C1C1E) : const Color(0xFFF7F7FA),
+        border: BorderDirectional(end: BorderSide(color: Pal.ink(context).withValues(alpha: .08))),
       ),
       child: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -525,19 +520,18 @@ class _SideBar extends StatelessWidget {
                 height: 50,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFC9A253), width: 1.2),
                   image: const DecorationImage(image: AssetImage('assets/icon/icon.png'), fit: BoxFit.cover),
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('ابن الشابرة',
-                      style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                      style: TextStyle(color: Pal.ink(context), fontSize: 20, fontWeight: FontWeight.w800)),
                   Text('الشيخ قايد بن غانم الشابرة',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: _gold, fontSize: 12)),
+                      style: TextStyle(color: Pal.muted(context), fontSize: 12)),
                 ]),
               ),
             ]),
@@ -545,26 +539,23 @@ class _SideBar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Material(
-              color: const Color(0x1AFFFFFF),
+              color: Pal.ink(context).withValues(alpha: .06),
               borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: onSearch,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   child: Row(children: [
-                    Icon(Icons.search_rounded, color: Color(0xCCFFFFFF), size: 22),
-                    SizedBox(width: 10),
-                    Text('ابحث في المكتبة…', style: TextStyle(color: Color(0x99FFFFFF), fontSize: 14)),
+                    Icon(Icons.search_rounded, color: Pal.muted(context), size: 22),
+                    const SizedBox(width: 10),
+                    Text('ابحث في المكتبة…', style: TextStyle(color: Pal.muted(context), fontSize: 14)),
                   ]),
                 ),
               ),
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(18, 18, 18, 6),
-            child: Divider(color: Color(0x33C9A253), height: 1),
-          ),
+          const SizedBox(height: 14),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -578,8 +569,8 @@ class _SideBar extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 6, 14, 18),
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: _gold,
-                  foregroundColor: const Color(0xFF0E3B42),
+                  backgroundColor: Tint.green,
+                  foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(46),
                   shape: const StadiumBorder(),
                 ),
@@ -594,16 +585,17 @@ class _SideBar extends StatelessWidget {
   }
 
   Widget _item(BuildContext context, (IconData, IconData, String, int) d, bool selected, VoidCallback tap) {
-    Widget icon = Icon(selected ? d.$2 : d.$1, color: selected ? const Color(0xFF0E3B42) : const Color(0xD9FFFFFF), size: 23);
+    final ink = Pal.ink(context);
+    Widget icon = Icon(selected ? d.$2 : d.$1, color: selected ? Pal.accent(context) : ink.withValues(alpha: .75), size: 23);
     if (d.$4 > 0) icon = Badge(label: Text('${d.$4}'), child: icon);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Material(
-        color: selected ? _gold : Colors.transparent,
+        color: selected ? ink.withValues(alpha: .07) : Colors.transparent,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          hoverColor: const Color(0x14FFFFFF),
+          hoverColor: ink.withValues(alpha: .04),
           onTap: tap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -613,7 +605,7 @@ class _SideBar extends StatelessWidget {
               Text(d.$3,
                   style: TextStyle(
                     fontFamily: kUiFont,
-                    color: selected ? const Color(0xFF0E3B42) : Colors.white,
+                    color: selected ? Pal.accent(context) : ink,
                     fontSize: 15.5,
                     fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                   )),

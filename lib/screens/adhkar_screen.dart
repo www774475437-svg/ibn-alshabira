@@ -394,7 +394,7 @@ class _IntroScreen extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topRight,
                     end: Alignment.bottomLeft,
-                    colors: [brandColor(context), Color.lerp(brandColor(context), Colors.black, .25)!],
+                    colors: [brandColor(context), Color.lerp(brandColor(context), Colors.black, .12)!],
                   ),
                 ),
                 child: Column(children: [

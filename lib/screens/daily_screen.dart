@@ -116,7 +116,7 @@ class _DailyScreenState extends State<DailyScreen> {
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(24),
-                  gradient: const LinearGradient(colors: [Color(0xFF0B1230), Color(0xFF1B2A5C), Color(0xFF3A2E6B)]),
+                  gradient: const LinearGradient(colors: [Color(0xFF4A5C8C), Color(0xFF5A6EA0), Color(0xFF7A64A6)]),
                 ),
                 child: Column(children: [
                   const Icon(Icons.today, color: kGold, size: 42),

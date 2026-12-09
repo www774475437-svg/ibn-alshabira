@@ -340,8 +340,8 @@ class _WirdRow extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: done ? const Color(0xFF2E7D32) : (now ? accent.withValues(alpha: .15) : Colors.transparent),
-            border: Border.all(color: done ? const Color(0xFF2E7D32) : (now ? accent : Theme.of(context).dividerColor), width: 1.6),
+            color: done ? const Color(0xFF4F8A68) : (now ? accent.withValues(alpha: .15) : Colors.transparent),
+            border: Border.all(color: done ? const Color(0xFF4F8A68) : (now ? accent : Theme.of(context).dividerColor), width: 1.6),
           ),
           child: done
               ? const Icon(Icons.check_rounded, color: Colors.white, size: 20)
@@ -676,14 +676,15 @@ class KhatmaCard extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Row(children: [
-                    _Ring(
-                      value: k.active ? k.progress : 0,
-                      size: 58,
-                      child: k.active
-                          ? Text('${_n((k.progress * 100).round())}٪',
-                              style: TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.w800, fontSize: 13, color: accent))
-                          : Icon(Icons.flag_rounded, color: accent),
-                    ),
+                    if (k.active)
+                      _Ring(
+                        value: k.progress,
+                        size: 58,
+                        child: Text('${_n((k.progress * 100).round())}٪',
+                            style: TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.w800, fontSize: 13, color: accent)),
+                      )
+                    else
+                      const SoftIcon(Icons.flag_rounded, Tint.orange, size: 46),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
