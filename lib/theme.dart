@@ -618,3 +618,6 @@ Color softForIcon(IconData icon) {
   const all = [Tint.brown, Tint.green, Tint.blue, Tint.purple, Tint.teal, Tint.rose, Tint.orange];
   return all[icon.codePoint % all.length];
 }
+
+/// On the website with «?store» in the address: no download buttons (for the store pictures).
+final bool kStoreShots = Uri.base.queryParameters.containsKey('store');

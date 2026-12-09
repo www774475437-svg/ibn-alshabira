@@ -564,7 +564,7 @@ class _SideBar extends StatelessWidget {
               ],
             ),
           ),
-          if (kIsWeb)
+          if (kIsWeb && !kStoreShots)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 6, 14, 18),
               child: FilledButton.icon(

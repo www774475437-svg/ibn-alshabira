@@ -149,7 +149,7 @@ class _HomeTabState extends State<HomeTab> {
                 url: AppConfig.apkUrl,
               ),
             ),
-          if (kIsWeb)
+          if (kIsWeb && !kStoreShots)
             const SliverToBoxAdapter(
               child: _Banner(
                 icon: Icons.android,
