@@ -1,43 +1,34 @@
 name: Search bot (Telegram)
 
-# The AI search bot of the sheikh's answers and recordings: puts what is new
-# into its index and publishes the bot itself (Cloudflare Worker + D1).
+# The AI search bot of the sheikh's answers and recordings. It runs here on
+# GitHub with the bot's token alone: builds its index from the recordings,
+# their texts and the answers, then answers people for about 50 minutes.
+# The ticker starts it again. The model is GitHub's own (built-in token);
+# without it the bot still searches and sends what it finds.
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
+  models: read
 
 concurrency:
   group: bot
   cancel-in-progress: false
 
 jobs:
-  keys:
-    runs-on: ubuntu-latest
-    outputs:
-      ready: ${{ steps.k.outputs.ready }}
-    steps:
-      - id: k
-        env:
-          A: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          C: ${{ secrets.SEARCH_BOT_TOKEN }}
-          G: ${{ secrets.GEMINI_KEY || secrets.GEMINI_API_KEY }}
-        run: |
-          for v in A C G; do eval "x=\$$v"; [ -n "$x" ] && echo "$v: present" || echo "$v: missing"; done
-          if [ -n "$A" ] && [ -n "$C" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "::notice::the keys are not added yet"; fi
   bot:
-    needs: keys
-    if: needs.keys.outputs.ready == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 70
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       BOT_TOKEN: ${{ secrets.SEARCH_BOT_TOKEN }}
-      GEMINI_KEY: ${{ secrets.GEMINI_KEY || secrets.GEMINI_API_KEY }}
+      GITHUB_TOKEN: ${{ github.token }}
       CHANNEL: ${{ vars.TAFREEGH_CHANNEL || '-1005984103215' }}
       REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
     steps:
+      - name: The key
+        run: |
+          if [ -z "$BOT_TOKEN" ]; then echo "::error::SEARCH_BOT_TOKEN is not added"; exit 1; fi
       - uses: actions/checkout@v4
         with:
           path: code
@@ -52,49 +43,29 @@ jobs:
           git -C media sparse-checkout set --no-cone recordings.json
           git clone -q --depth 1 --branch gh-pages --filter=blob:none --sparse "$REMOTE" site
           git -C site sparse-checkout set --no-cone assets/assets/data/fatwas.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Database
-        working-directory: code/bot
+      - name: The index
         run: |
-          npm install -g wrangler@4 >/dev/null 2>&1
-          find_db() { wrangler d1 list --json | jq -r '.[] | select(.name=="ibnalshabira-bot") | .uuid'; }
-          id=$(find_db)
-          if [ -z "$id" ]; then wrangler d1 create ibnalshabira-bot >/dev/null; id=$(find_db); fi
-          [ -n "$id" ] || { echo "::error::no database"; exit 1; }
-          sed -i "s/DATABASE_ID/$id/" wrangler.toml
-          wrangler d1 execute ibnalshabira-bot --remote -y --file schema.sql >/dev/null
-          wrangler d1 execute ibnalshabira-bot --remote -y --json --command "SELECT id, n, h FROM item" > have.raw
-          jq '.[0].results' have.raw > ../../have.json
-          jq length ../../have.json
-      - name: What is new
-        run: |
+          echo '[]' > have.json
           python3 code/tool/bot_index.py media tr tg site/assets/assets/data/fatwas.json have.json out.sql
-          wc -c out.sql
-      - name: Into the index
-        working-directory: code/bot
+          python3 - <<'P'
+          import sqlite3
+          c = sqlite3.connect('index.db')
+          c.executescript(open('code/bot/schema.sql').read())
+          c.executescript(open('out.sql').read())
+          c.commit()
+          print(c.execute('SELECT kind, count(*) FROM item GROUP BY kind').fetchall())
+          P
+      - name: The bot's profile
         run: |
-          split -l 4000 -d -a 3 ../../out.sql ../../part_
-          for f in ../../part_*; do
-            wrangler d1 execute ibnalshabira-bot --remote -y --file "$f" >/dev/null || { echo "::error::$f"; exit 1; }
-          done
-          wrangler d1 execute ibnalshabira-bot --remote -y --json --command "SELECT kind, count(*) AS n FROM item GROUP BY kind" | jq -c '.[0].results'
-      - name: Publish the bot
-        working-directory: code/bot
-        run: |
-          wrangler deploy 2>&1 | tee deploy.log | grep -v "^$" | tail -8
-          url=$(grep -o 'https://[^ ]*workers\.dev' deploy.log | head -1)
-          [ -n "$url" ] || { echo "::error::no address"; exit 1; }
           BOT_TOKEN=$(printf '%s' "$BOT_TOKEN" | tr -d '[:space:]')
-          hook=$(printf '%s:hook' "$BOT_TOKEN" | sha256sum | cut -c1-48)
-          printf '%s' "$BOT_TOKEN" | wrangler secret put BOT_TOKEN >/dev/null
-          printf '%s' "$hook" | wrangler secret put HOOK >/dev/null
-          if [ -n "$GEMINI_KEY" ]; then printf '%s' "$GEMINI_KEY" | wrangler secret put GEMINI_KEY >/dev/null; fi
           api="https://api.telegram.org/bot$BOT_TOKEN"
-          curl -sS "$api/setWebhook" --form-string "url=$url" --form-string "secret_token=$hook" \
-            --form-string 'allowed_updates=["message","callback_query"]' | jq -c '{ok, description}'
           curl -sS "$api/setMyCommands" --form-string 'commands=[{"command":"start","description":"البداية وطريقة البحث"},{"command":"abwab","description":"الأبواب"}]' | jq -c '{ok}'
           curl -sS "$api/setMyDescription" --form-string 'description=بوت البحث بالذكاء الاصطناعي في أجوبة ودروس وصوتيات الشيخ قايد بن غانم الشابرة حفظه الله. اكتب سؤالك أو اختر باباً، فيجيبك من كلام الشيخ نفسه مع الصوتية والتفريغ والدقيقة.' | jq -c '{ok}'
           curl -sS "$api/setMyShortDescription" --form-string 'short_description=البحث بالذكاء الاصطناعي في أجوبة الشيخ قايد الشابرة وصوتياته — من تطبيق ابن الشابرة' | jq -c '{ok}'
           curl -sS "$api/getMe" | jq -r '"bot: @" + .result.username'
+          curl -sS https://models.github.ai/inference/chat/completions -H "authorization: Bearer $GITHUB_TOKEN" \
+            -H 'content-type: application/json' \
+            -d '{"model":"openai/gpt-4.1-mini","messages":[{"role":"user","content":"قل: نعم"}],"max_tokens":5}' \
+            | jq -c '{model: .choices[0].message.content, error: .error.message}'
+      - name: Answer people
+        run: python3 -u code/bot/poll.py index.db 50
