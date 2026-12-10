@@ -74,11 +74,12 @@ function textOf(r) {
 }
 
 async function llm(env, prompt, max = 700) {
+  env.aiDown = false;
   try {
     if (env.GEMINI_KEY) {
       // Tried in order, so it keeps working when a model is retired; after its daily
       // free limit the Cloudflare models below take over.
-      for (const model of [env.GEMINI_MODEL || 'gemini-3.5-flash', 'gemini-2.5-flash']) {
+      for (const model of [env.GEMINI_MODEL || 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']) {
         try {
           const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
             method: 'POST',
@@ -115,6 +116,7 @@ async function llm(env, prompt, max = 700) {
   } catch (e) {
     console.log('llm', String(e));
   }
+  env.aiDown = true;
   return '';
 }
 
@@ -496,6 +498,7 @@ async function answerFor(env, chat, q) {
   await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
   const hits = await collect(env, q);
   const a = await gather(env, q, hits);
+  if (!a && env.aiDown) return say(env, chat, 'الذكاء الاصطناعي مشغول الآن. النتائج فوق من البحث العادي في كلام الشيخ، فافتحها واقرأها، أو حاول بعد قليل.');
   if (!a) return say(env, chat, 'لم أجد في كلام الشيخ جواباً واضحاً لهذا. افتح النتائج واقرأها بنفسك، أو اكتب بلفظ آخر.');
   const refs = hits.slice(0, 8).map((h, i) => `[${i + 1}] ${cut(bare(h.title), 60)}${h.at >= 0 ? ' ⏱ ' + clock(h.at) : ''}`).join('\n');
   const warn = '<b>⚠️ تنبيه: هذا جمعٌ آليّ بالذكاء الاصطناعي، وقد يخطئ؛ والمرجع كلام الشيخ نفسه في الصوتيات والأجوبة أدناه.</b>';
@@ -506,11 +509,118 @@ async function answerFor(env, chat, q) {
   if (!ok) return say(env, chat, cut(`💡 من كلام الشيخ عن «${cut(q, 80)}»:\n\n⚠️ تنبيه: هذا جمع آلي بالذكاء الاصطناعي، وقد يخطئ.\n\n${a}\n\n${refs}`, 4000), keys);
 }
 
+// ---- the general search (opened with a code) ---------------------------------
+// Only a scrambled form of the code is kept here, since the code is public.
+const OPEN_HASH = '27e45cc8ec6d206cb0ef2e5590764f83f64266aab58d4782c38c4434ef2dadb5';
+const OPEN_DAYS = 30;
+async function sha(t) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function getState(env, chat) {
+  try { return await env.DB.prepare('SELECT mode, at FROM state WHERE chat = ?1').bind(chat).first(); } catch (e) { return null; }
+}
+const setState = (env, chat, mode) => env.DB.prepare(
+  'INSERT OR REPLACE INTO state(chat, mode, at) VALUES(?1, ?2, ?3)').bind(chat, mode, Date.now()).run();
+const clearState = (env, chat) => env.DB.prepare('DELETE FROM state WHERE chat = ?1').bind(chat).run();
+
+const OPEN_HELLO = '🌐 فُتح البحث العام.\n\nاسأل عن أي شيء فأبحث لك في الإنترنت كله وأجيبك.\n' +
+  'ولتصميم صورة ابدأ رسالتك بكلمة «صمم»، مثل: صمم صورة مسجد عند الغروب.\n\n' +
+  'للرجوع إلى البحث في كلام الشيخ اكتب: خروج';
+
+async function generalAnswer(env, chat, q) {
+  await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
+  let t = '';
+  if (env.GEMINI_KEY) {
+    for (const model of [env.GEMINI_MODEL || 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']) {
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
+          signal: AbortSignal.timeout(40000),
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: 'أجب بالعربية الفصحى جواباً واضحاً مرتباً، وابحث في الإنترنت إن احتجت.\n\n' + q }] }],
+            tools: [{ google_search: {} }], generationConfig: { temperature: 0.4 },
+          }),
+        });
+        const j = await r.json();
+        t = j.candidates && j.candidates[0] && j.candidates[0].content &&
+          (j.candidates[0].content.parts || []).map(x => x.text || '').join('');
+        if (t) break;
+        console.log('open', model, JSON.stringify(j).slice(0, 300));
+      } catch (e) { console.log('open', model, String(e)); }
+    }
+  }
+  if (!t) t = await llm(env, 'أجب بالعربية الفصحى جواباً واضحاً مرتباً:\n\n' + q, 1500);
+  if (!t) return say(env, chat, 'الذكاء الاصطناعي مشغول الآن، حاول بعد قليل.');
+  const ok = await tg(env, 'sendMessage', { chat_id: chat, text: html(cut(t, 3900)), parse_mode: 'HTML', disable_web_page_preview: true });
+  if (!ok) await say(env, chat, cut(t, 4000));
+}
+
+async function makeImage(env, chat, q) {
+  if (!env.AI) return say(env, chat, 'تصميم الصور غير متاح الآن.');
+  await tg(env, 'sendChatAction', { chat_id: chat, action: 'upload_photo' });
+  // The image model understands English best: the description is put into English first.
+  const en = (await llm(env, 'Translate this image description into a short, vivid English prompt. Reply with the prompt only.\n\n' + q, 200)).trim() || q;
+  try {
+    const r = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', { prompt: cut(en, 2000), steps: 6 });
+    const b64 = r && (r.image || (r.result && r.result.image));
+    if (!b64) throw new Error('no image');
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const form = new FormData();
+    form.append('chat_id', String(chat));
+    form.append('caption', cut('🎨 ' + q, 1000));
+    form.append('photo', new Blob([bytes], { type: 'image/jpeg' }), 'image.jpg');
+    const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendPhoto`, { method: 'POST', body: form });
+    if (!(await res.json()).ok) throw new Error('send');
+  } catch (e) {
+    console.log('image', String(e));
+    await say(env, chat, 'لم أستطع تصميم الصورة الآن، حاول بوصف آخر أو بعد قليل.');
+  }
+}
+
+// Returns true when the message was handled here.
+async function openMode(env, chat, text) {
+  const t = text.replace(/\s+/g, ' ').trim();
+  if (/^ال?بحث ال?عام$/.test(t)) {
+    await setState(env, chat, 'code');
+    await say(env, chat, '🔐 أرسل الرمز.');
+    return true;
+  }
+  const st = await getState(env, chat);
+  if (!st) return false;
+  if (st.mode === 'code') {
+    if (await sha(t) === OPEN_HASH) {
+      await setState(env, chat, 'open');
+      await say(env, chat, OPEN_HELLO);
+    } else {
+      await clearState(env, chat);
+      await say(env, chat, 'الرمز غير صحيح.');
+    }
+    return true;
+  }
+  if (st.mode === 'open') {
+    if (Date.now() - st.at > OPEN_DAYS * 864e5) { await clearState(env, chat); return false; }
+    if (/^خروج/.test(t)) {
+      await clearState(env, chat);
+      await say(env, chat, '📚 رجعت إلى البحث في كلام الشيخ. اكتب سؤالك أو اختر باباً:', topicKeys());
+      return true;
+    }
+    if (/^\/(start|help)/.test(t)) { await clearState(env, chat); return false; }
+    if (/^\//.test(t)) return false;
+    if (/^(صمم|ارسم|اصنع صوره|اصنع صورة)/.test(t)) await makeImage(env, chat, t.replace(/^(صمم|ارسم|اصنع)\s*(لي\s*)?/, ''));
+    else await generalAnswer(env, chat, t);
+    return true;
+  }
+  return false;
+}
+
 async function update(env, u) {
   const m = u.message;
   if (m && m.chat && m.chat.type === 'private') {
     const text = (m.text || '').trim();
     if (!text) return say(env, m.chat.id, 'اكتب ما تبحث عنه كتابةً.');
+    if (await openMode(env, m.chat.id, text)) return;
     if (/^\/(start|help)/.test(text)) {
       const sent = await say(env, m.chat.id, HELLO, topicKeys());
       // The welcome stays pinned at the top of the chat, with the sheikh's channels.
