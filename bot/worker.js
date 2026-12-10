@@ -389,6 +389,7 @@ async function gather(env, q, hits) {
     '- اترك كل عبارة مضطربة أو غير مفهومة من التفريغ، ولا تذكرها.\n' +
     '- لا تضف حكماً أو معلومة أو دليلاً من عندك. انقل الآيات والأحاديث كما ذكرها الشيخ.\n' +
     '- ضع في آخر كل فقرة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].\n' +
+    '- لا تقل «مقتبس من»؛ يكفي الرقم بين قوسين. ولا تكتب شروطاً أو تفصيلات لم يذكرها الشيخ.\n' +
     '- إن لم يتبيّن من المقاطع قول الشيخ في السؤال فاكتب: لا جواب.\n' +
     'السؤال: ' + q + '\nالمقاطع:\n' +
     top.map((h, i) => `[${i + 1}] ${h.title}${h.at >= 0 ? ' (الدقيقة ' + clock(h.at) + ')' : ''}: ${h.wide || h.text}`).join('\n\n'), 1400);
@@ -473,14 +474,26 @@ async function groupPage(env, chat, i, page) {
 }
 const isQuestion = t => /[؟?]/.test(t) || /^(ما|ماذا|هل|كيف|لماذا|متى|أين|اين|حكم|من)\s/.test(t.trim());
 
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// The model's **bold** and *italic* marks become Telegram's own bold and italic.
+const html = t => esc(t)
+  .replace(/^#+\s*/gm, '')
+  .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+  .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
+  .replace(/^\s*[-*]\s+/gm, '• ');
+
 async function answerFor(env, chat, q) {
   await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
   const hits = await collect(env, q);
   const a = await gather(env, q, hits);
   if (!a) return say(env, chat, 'لم أجد في كلام الشيخ جواباً واضحاً لهذا. افتح النتائج واقرأها بنفسك، أو اكتب بلفظ آخر.');
   const refs = hits.slice(0, 8).map((h, i) => `[${i + 1}] ${cut(bare(h.title), 60)}${h.at >= 0 ? ' ⏱ ' + clock(h.at) : ''}`).join('\n');
-  return say(env, chat, cut(`💡 من كلام الشيخ عن «${cut(q, 80)}»:\n\n${a}\n\n${refs}\n\nهذا جمع آلي، والمرجع كلام الشيخ نفسه.`, 4000),
-    hits.slice(0, 8).map((h, i) => [{ text: `[${i + 1}] ${ICON[h.kind]} ${cut(bare(h.title), 44)}`, callback_data: `o|${h.n}|${h.at}` }]));
+  const warn = '<b>⚠️ تنبيه: هذا جمعٌ آليّ بالذكاء الاصطناعي، وقد يخطئ؛ والمرجع كلام الشيخ نفسه في الصوتيات والأجوبة أدناه.</b>';
+  const text = `💡 <b>من كلام الشيخ عن «${esc(cut(q, 80))}»:</b>\n\n${warn}\n\n${html(cut(a, 3000))}\n\n${esc(refs)}\n\n${warn}`;
+  const keys = hits.slice(0, 8).map((h, i) => [{ text: `[${i + 1}] ${ICON[h.kind]} ${cut(bare(h.title), 44)}`, callback_data: `o|${h.n}|${h.at}` }]);
+  const ok = await tg(env, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true,
+    reply_markup: { inline_keyboard: keys } });
+  if (!ok) return say(env, chat, cut(`💡 من كلام الشيخ عن «${cut(q, 80)}»:\n\n⚠️ تنبيه: هذا جمع آلي بالذكاء الاصطناعي، وقد يخطئ.\n\n${a}\n\n${refs}`, 4000), keys);
 }
 
 async function update(env, u) {
