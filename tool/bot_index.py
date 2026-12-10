@@ -48,7 +48,9 @@ def q(v):
         return str(v)
     # One statement per line, so the file can be cut into parts by lines.
     s = str(v).replace("'", "''").replace('\r', '')
-    return "'" + s.replace('\n', "'||char(10)||'") + "'"
+    if '\n' not in s:
+        return "'" + s + "'"
+    return "replace('" + s.replace('\n', '\u2424') + "',char(9252),char(10))"
 
 
 def audio_items(media_dir, tr_dir, sent):

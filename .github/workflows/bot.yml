@@ -4,6 +4,11 @@ name: Search bot (Telegram)
 # into its index and publishes the bot itself (Cloudflare Worker + D1).
 on:
   workflow_dispatch:
+    inputs:
+      fresh:
+        description: empty the index first
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -65,6 +70,9 @@ jobs:
           [ -n "$id" ] || { echo "::error::no database"; exit 1; }
           sed -i "s/DATABASE_ID/$id/" wrangler.toml
           wrangler d1 execute ibnalshabira-bot --remote -y --file schema.sql >/dev/null
+          if [ "${{ inputs.fresh }}" = "true" ]; then
+            wrangler d1 execute ibnalshabira-bot --remote -y --command "DELETE FROM item; DELETE FROM chunk; DELETE FROM ft; DELETE FROM meta;" >/dev/null
+          fi
           wrangler d1 execute ibnalshabira-bot --remote -y --json --command "SELECT id, n, h FROM item" > have.raw
           jq '.[0].results' have.raw > ../../have.json
           jq length ../../have.json
