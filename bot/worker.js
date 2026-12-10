@@ -76,17 +76,25 @@ function textOf(r) {
 async function llm(env, prompt, max = 700) {
   try {
     if (env.GEMINI_KEY) {
-      const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
-        signal: AbortSignal.timeout(25000),
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2 } }),
-      });
-      const j = await r.json();
-      const t = j.candidates && j.candidates[0].content.parts.map(x => x.text || '').join('');
-      if (t) return t;
-      console.log('gemini', JSON.stringify(j).slice(0, 300));
+      // Tried in order, so it keeps working when a model is retired; after its daily
+      // free limit the Cloudflare models below take over.
+      for (const model of [env.GEMINI_MODEL || 'gemini-3.5-flash', 'gemini-2.5-flash']) {
+        try {
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
+            signal: AbortSignal.timeout(25000),
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2 } }),
+          });
+          const j = await r.json();
+          const t = j.candidates && j.candidates[0] && j.candidates[0].content &&
+            (j.candidates[0].content.parts || []).map(x => x.text || '').join('');
+          if (t) return t;
+          console.log('gemini', model, JSON.stringify(j).slice(0, 300));
+        } catch (e) {
+          console.log('gemini', model, String(e));
+        }
+      }
     }
     if (env.AI) {
       // The strongest model on Cloudflare first, then the older one if it fails.
