@@ -375,7 +375,7 @@ async function apiAnswer(env, url) {
 
 const HELLO = 'السلام عليكم ورحمة الله وبركاته\n\n' +
   'هذا بوت البحث بالذكاء الاصطناعي في أجوبة ودروس وصوتيات الشيخ قايد بن غانم الشابرة حفظه الله، من تطبيق «ابن الشابرة».\n\n' +
-  'اختر باباً من الأزرار، أو اكتب سؤالك أو ما تبحث عنه، مثل:\n• الرد على الصوفية\n• حكم صلاة الجماعة\n• ما حكم الاحتفال بالمولد؟\n\n' +
+  'اختر باباً أو سلسلةً من الأزرار، أو اكتب سؤالك أو ما تبحث عنه، مثل:\n• الرد على الصوفية\n• حكم صلاة الجماعة\n• ما حكم الاحتفال بالمولد؟\n\n' +
   'فيجيبك من كلام الشيخ نفسه، وتظهر تحته الصوتيات والأجوبة المناسبة، ومع كل صوتية الدقيقة التي ورد فيها الكلام، فتختار: الصوتية، أو التفريغ، أو الاثنين معاً.\n\n' +
   'تنبيه: الجمع والتفريغ آليّان وقد يقع فيهما خطأ، والمرجع كلام الشيخ نفسه.';
 
@@ -396,8 +396,49 @@ const topicKeys = () => {
   for (let i = 0; i < TOPICS.length; i += 2) {
     rows.push(TOPICS.slice(i, i + 2).map((t, k) => ({ text: t[0], callback_data: `m|${i + k}` })));
   }
+  rows.push([{ text: '📂 الدروس والسلاسل والتزكيات', callback_data: 's|99' }]);
   return rows;
 };
+
+// ---- the series (tabs built by tool/bot_index.py) ---------------------------
+async function groups(env) {
+  const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'groups'").first();
+  try { return r ? JSON.parse(r.v) : []; } catch (e) { return []; }
+}
+
+async function groupMenu(env, chat) {
+  const gs = await groups(env);
+  if (!gs.length) return say(env, chat, 'لا توجد سلاسل بعد.');
+  const rows = gs.map((g, i) => [{ text: `${g[0]} (${g[1].length})`, callback_data: `s|${i}` }]);
+  rows.push([{ text: '📚 الأبواب', callback_data: 'm|99' }]);
+  return say(env, chat, '📂 الدروس والسلاسل والتزكيات — اختر:', rows);
+}
+
+const PAGE = 10;
+async function groupPage(env, chat, i, page) {
+  const g = (await groups(env))[i];
+  if (!g) return groupMenu(env, chat);
+  const ids = g[1];
+  const pages = Math.max(1, Math.ceil(ids.length / PAGE));
+  page = Math.min(Math.max(0, page | 0), pages - 1);
+  const part = ids.slice(page * PAGE, page * PAGE + PAGE);
+  const got = (await env.DB.prepare(
+    `SELECT n, id, title, dur FROM item WHERE id IN (${part.map(() => '?').join(',')})`).bind(...part).all()).results;
+  const by = new Map(got.map(r => [r.id, r]));
+  const rows = [];
+  part.forEach((id, k) => {
+    const r = by.get(id);
+    if (!r) return;
+    const tail = r.dur ? ` ⏱ ${clock(r.dur)}` : '';
+    rows.push([{ text: `${page * PAGE + k + 1}. ${cut(bare(r.title), 50 - tail.length)}${tail}`, callback_data: `o|${r.n}|-1` }]);
+  });
+  const nav = [];
+  if (page + 1 < pages) nav.push({ text: 'التالي ◀', callback_data: `p|${i}|${page + 1}` });
+  if (page > 0) nav.push({ text: '▶ السابق', callback_data: `p|${i}|${page - 1}` });
+  if (nav.length) rows.push(nav);
+  rows.push([{ text: '📂 السلاسل', callback_data: 's|99' }, { text: '📚 الأبواب', callback_data: 'm|99' }]);
+  return say(env, chat, `${g[0]}\n${ids.length} مادة` + (pages > 1 ? ` — صفحة ${page + 1} من ${pages}` : '') + '\nاضغط على ما تريد:', rows);
+}
 const isQuestion = t => /[؟?]/.test(t) || /^(ما|ماذا|هل|كيف|لماذا|متى|أين|اين|حكم|من)\s/.test(t.trim());
 
 async function answerFor(env, chat, q) {
@@ -417,6 +458,7 @@ async function update(env, u) {
     if (!text) return say(env, m.chat.id, 'اكتب ما تبحث عنه كتابةً.');
     if (/^\/(start|help)/.test(text)) return say(env, m.chat.id, HELLO, topicKeys());
     if (/^\/(abwab|menu)/.test(text)) return say(env, m.chat.id, '📚 اختر باباً:', topicKeys());
+    if (/^\/(durus|silsila)/.test(text)) return groupMenu(env, m.chat.id);
     return onText(env, m.chat.id, text.replace(/^\/\S+\s*/, '') || text);
   }
   const c = u.callback_query;
@@ -436,6 +478,8 @@ async function update(env, u) {
       if (t) return onText(env, chat, t[1], t[0].replace(/^\S+\s/, ''));
       return say(env, chat, '📚 اختر باباً:', topicKeys());
     }
+    if (op === 's') return n === 99 ? groupMenu(env, chat) : groupPage(env, chat, n, 0);
+    if (op === 'p') return groupPage(env, chat, n, Number.isFinite(at) ? at : 0);
     if (op === 'o') return open(env, chat, n, Number.isFinite(at) ? at : -1);
     if (op === 'r') return read(env, chat, n, Number.isFinite(at) ? at : 0);
     const it = await getItem(env, n);

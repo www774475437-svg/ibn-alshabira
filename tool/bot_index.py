@@ -128,6 +128,33 @@ def article_items(fatwas):
         }
 
 
+SCHOLARS = ('الحجوري', 'الحمادي', 'الزعكري', 'القدسي', 'القدسـي', 'الحضرمي', 'الخولاني', 'العماد', 'الحوباني')
+
+
+def groups(media_dir):
+    """The series and kinds of recordings shown as tabs in the bot: [[name, [ids]]]."""
+    with open(os.path.join(media_dir, 'recordings.json'), encoding='utf-8') as f:
+        recs = sorted(json.load(f).get('items', []), key=lambda x: x['id'])
+    rules = [
+        ('📗 دروس كلمة التوحيد', lambda t, b, x: t.startswith('دروس كلمة التوحيد') or
+         (t.startswith('المقدمة') and 'الدرس الأول' in t and 'الشابرة' in b)),
+        ('📘 شرح كتاب التعالم', lambda t, b, x: 'التعالم' in t and t.startswith('شرح')),
+        ('📙 كتاب الإيمان من صحيح البخاري', lambda t, b, x: 'كتاب الإيمان في صحيح البخاري' in t),
+        ('📕 أصول السنة', lambda t, b, x: 'اصول السنة' in t or 'أصول السنة' in t),
+        ('📒 رياض الصالحين (إلقاء حمد الدريهم)', lambda t, b, x: 'حمد الدريهم' in b),
+        ('🧳 الرحلات الدعوية', lambda t, b, x: 'الرحلة' in t and ('الدعوية' in t or 'العلمية' in t)),
+        ('🏅 التزكيات والثناء', lambda t, b, x: bool(re.search(r'تزكي|\bثناء|يثني', t))),
+        ('🗣 من كلام المشايخ', lambda t, b, x: any(w in b for w in SCHOLARS)),
+        ('🎬 المرئيات', lambda t, b, x: x.get('k') == 'v'),
+    ]
+    out = []
+    for name, ok in rules:
+        ids = [str(x['id']) for x in recs if ok((x.get('t') or '').strip(), x.get('b') or '', x)]
+        if ids:
+            out.append([name, ids])
+    return out
+
+
 def main():
     media_dir, tr_dir, tg_dir, fatwas, have_path, out_path = sys.argv[1:7]
     sent = {}
@@ -182,6 +209,7 @@ def main():
                     'DELETE FROM item WHERE n=%d;' % n]
     if chat:
         out.append("INSERT OR REPLACE INTO meta(k,v) VALUES('chat',%s);" % q(str(chat)))
+    out.append("INSERT OR REPLACE INTO meta(k,v) VALUES('groups',%s);" % q(json.dumps(groups(media_dir), ensure_ascii=False)))
     with open(out_path, 'w', encoding='utf-8') as f:
         f.write('\n'.join(out) + '\n')
     print('new %d, changed %d, removed %d, same %d, lines %d' % (new, changed, gone, same, len(out)))
