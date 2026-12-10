@@ -46,7 +46,9 @@ def q(v):
         return 'NULL'
     if isinstance(v, int):
         return str(v)
-    return "'" + str(v).replace("'", "''") + "'"
+    # One statement per line, so the file can be cut into parts by lines.
+    s = str(v).replace("'", "''").replace('\r', '')
+    return "'" + s.replace('\n', "'||char(10)||'") + "'"
 
 
 def audio_items(media_dir, tr_dir, sent):
