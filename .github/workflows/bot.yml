@@ -22,7 +22,9 @@ jobs:
         env:
           A: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           C: ${{ secrets.SEARCH_BOT_TOKEN }}
+          G: ${{ secrets.GEMINI_KEY || secrets.GEMINI_API_KEY }}
         run: |
+          for v in A C G; do eval "x=\$$v"; [ -n "$x" ] && echo "$v: present" || echo "$v: missing"; done
           if [ -n "$A" ] && [ -n "$C" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "::notice::the keys are not added yet"; fi
   bot:
     needs: keys
@@ -32,7 +34,7 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       BOT_TOKEN: ${{ secrets.SEARCH_BOT_TOKEN }}
-      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY || secrets.GEMINI_API_KEY }}
       CHANNEL: ${{ vars.TAFREEGH_CHANNEL || '-1005984103215' }}
       REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
     steps:
