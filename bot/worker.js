@@ -389,6 +389,7 @@ async function gather(env, q, hits) {
     '- اترك كل عبارة مضطربة أو غير مفهومة من التفريغ، ولا تذكرها.\n' +
     '- لا تضف حكماً أو معلومة أو دليلاً من عندك. انقل الآيات والأحاديث كما ذكرها الشيخ.\n' +
     '- ضع في آخر كل فقرة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].\n' +
+    '- لا تنسب كلام الشيخ إلى النبي ﷺ، ولا تنسب إلى النبي ﷺ إلا حديثاً نقله الشيخ بلفظه.\n' +
     '- لا تقل «مقتبس من»؛ يكفي الرقم بين قوسين. ولا تكتب شروطاً أو تفصيلات لم يذكرها الشيخ.\n' +
     '- إن لم يتبيّن من المقاطع قول الشيخ في السؤال فاكتب: لا جواب.\n' +
     'السؤال: ' + q + '\nالمقاطع:\n' +
@@ -410,7 +411,8 @@ const HELLO = 'السلام عليكم ورحمة الله وبركاته\n\n' +
   'هذا بوت البحث بالذكاء الاصطناعي في أجوبة ودروس وصوتيات الشيخ قايد بن غانم الشابرة حفظه الله، من تطبيق «ابن الشابرة».\n\n' +
   'اختر باباً أو سلسلةً من الأزرار، أو اكتب سؤالك أو ما تبحث عنه، مثل:\n• الرد على الصوفية\n• حكم صلاة الجماعة\n• ما حكم الاحتفال بالمولد؟\n\n' +
   'فيجيبك من كلام الشيخ نفسه، وتظهر تحته الصوتيات والأجوبة المناسبة، ومع كل صوتية الدقيقة التي ورد فيها الكلام، فتختار: الصوتية، أو التفريغ، أو الاثنين معاً.\n\n' +
-  'تنبيه: الجمع والتفريغ آليّان وقد يقع فيهما خطأ، والمرجع كلام الشيخ نفسه.';
+  'تنبيه: الجمع والتفريغ آليّان وقد يقع فيهما خطأ، والمرجع كلام الشيخ نفسه.\n\n' +
+  '📢 قناة الشيخ على تليجرام: https://t.me/qaidghsh\n🎧 قناة الصوتيات والمرئيات: https://t.me/QaidSandVe';
 
 // The chapters shown as buttons under /start: each one searches its words.
 const TOPICS = [
@@ -501,7 +503,12 @@ async function update(env, u) {
   if (m && m.chat && m.chat.type === 'private') {
     const text = (m.text || '').trim();
     if (!text) return say(env, m.chat.id, 'اكتب ما تبحث عنه كتابةً.');
-    if (/^\/(start|help)/.test(text)) return say(env, m.chat.id, HELLO, topicKeys());
+    if (/^\/(start|help)/.test(text)) {
+      const sent = await say(env, m.chat.id, HELLO, topicKeys());
+      // The welcome stays pinned at the top of the chat, with the sheikh's channels.
+      if (sent && /^\/start/.test(text)) await tg(env, 'pinChatMessage', { chat_id: m.chat.id, message_id: sent.message_id, disable_notification: true });
+      return;
+    }
     if (/^\/(abwab|menu)/.test(text)) return say(env, m.chat.id, '📚 اختر باباً:', topicKeys());
     if (/^\/(durus|silsila)/.test(text)) return groupMenu(env, m.chat.id);
     return onText(env, m.chat.id, text.replace(/^\/\S+\s*/, '') || text);
