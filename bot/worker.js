@@ -59,6 +59,20 @@ function matches(tokens) {
 
 // The model that words things: Gemini when its key is added, otherwise the
 // model that runs on Cloudflare itself (no key needed).
+function textOf(r) {
+  if (!r) return '';
+  if (typeof r === 'string') return r;
+  if (typeof r.response === 'string' && r.response) return r.response;
+  if (r.output_text) return r.output_text;
+  const c = r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content;
+  if (c) return typeof c === 'string' ? c : JSON.stringify(c);
+  if (Array.isArray(r.output)) {
+    return r.output.filter(o => o.type === 'message')
+      .flatMap(o => o.content || []).map(x => x.text || '').join('').trim();
+  }
+  return '';
+}
+
 async function llm(env, prompt, max = 700) {
   try {
     if (env.GEMINI_KEY) {
@@ -75,11 +89,20 @@ async function llm(env, prompt, max = 700) {
       console.log('gemini', JSON.stringify(j).slice(0, 300));
     }
     if (env.AI) {
-      const r = await env.AI.run(env.AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
-        messages: [{ role: 'user', content: prompt }], max_tokens: max, temperature: 0.2,
-      });
-      const t = r && (r.response || (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content));
-      if (t) return typeof t === 'string' ? t : JSON.stringify(t);
+      // The strongest model on Cloudflare first, then the older one if it fails.
+      for (const model of [env.AI_MODEL || '@cf/openai/gpt-oss-120b', '@cf/meta/llama-3.3-70b-instruct-fp8-fast']) {
+        try {
+          const big = model.includes('gpt-oss');
+          const r = await env.AI.run(model, big
+            ? { input: prompt, reasoning: { effort: 'low' }, max_output_tokens: max + 600 }
+            : { messages: [{ role: 'user', content: prompt }], max_tokens: max, temperature: 0.2 });
+          const t = textOf(r);
+          if (t) return t;
+          console.log('ai empty', model, JSON.stringify(r).slice(0, 300));
+        } catch (e) {
+          console.log('ai', model, String(e));
+        }
+      }
     }
   } catch (e) {
     console.log('llm', String(e));
@@ -324,19 +347,23 @@ async function collect(env, q, alts = []) {
   const out = [];
   for (const { h, text } of [...found.values()].slice(0, 14)) {
     const tokens = tokensOf(text);
-    let at = -1, snippet = '';
+    let at = -1, snippet = '', wide = '';
     if (h.id !== undefined && h.at !== undefined && h.at >= 0) {
       const c = await env.DB.prepare('SELECT raw FROM chunk WHERE id = ?1').bind(h.id).first();
       if (c) {
-        if (h.kind === 'a') { const s = spot(c.raw, tokens); if (s) { at = s.at; snippet = s.text; } }
-        else snippet = c.raw;
+        if (h.kind === 'a') {
+          const s = spot(c.raw, tokens);
+          if (s) { at = s.at; snippet = s.text; }
+          // The whole piece around the words, so the model sees the question and the answer.
+          try { wide = JSON.parse(c.raw).map(x => x[1]).join(' '); } catch (e) { /* none */ }
+        } else snippet = c.raw;
       }
     }
     if (!snippet && h.kind !== 'a') {
       const c = await env.DB.prepare('SELECT raw FROM chunk WHERE item = ?1 AND at >= 0 ORDER BY id LIMIT 1').bind(h.n).first();
       if (c) snippet = c.raw;
     }
-    out.push({ n: h.n, ref: h.ref, kind: h.kind, title: h.title, sec: h.sec, dur: h.dur, url: h.url, at, text: cut(snippet, 420) });
+    out.push({ n: h.n, ref: h.ref, kind: h.kind, title: h.title, sec: h.sec, dur: h.dur, url: h.url, at, text: cut(snippet, 420), wide: cut(wide || snippet, 1400) });
   }
   return out;
 }
@@ -354,12 +381,17 @@ async function gather(env, q, hits) {
   const top = hits.slice(0, 8);
   if (!top.length) return '';
   const t = await llm(env,
-    'أنت تساعد طالب علم. أجب عن السؤال بالتفصيل بما ورد في المقاطع التالية من كلام الشيخ قايد بن غانم الشابرة فقط، دون إضافة حكم أو معلومة أو دليل من عندك.\n' +
-    '- إن لم تجب المقاطع عن السؤال فاكتب: لا جواب.\n' +
-    '- اذكر بعد كل جملة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].\n' +
-    '- اكتب بالعربية الفصحى جواباً مفصّلاً مرتباً في فقرات، من ستة أسطر إلى خمسة عشر، بلا مقدمة ولا خاتمة، وانقل ألفاظ الشيخ وأدلته كما وردت.\n' +
+    'أنت تكتب لطالب علم خلاصة ما قرره الشيخ قايد بن غانم الشابرة في السؤال، من المقاطع التالية فقط.\n' +
+    'تنبيه: المقاطع الصوتية تفريغ آلي لكلام مسموع، فيها كلام السائل وكلام الشيخ معاً، وفيها أخطاء في الألفاظ.\n' +
+    '- افهم مراد الشيخ نفسه، وفرّق بين ما يحكيه السائل أو ما ينقله الشيخ عن غيره ليردّ عليه، وبين القول الذي يقرره الشيخ. لا تنسب إلى الشيخ قولاً حكاه ليردّه.\n' +
+    '- ابدأ بالحكم الذي قرره الشيخ في جملة واضحة، ثم أدلته وتعليله كما ذكرها.\n' +
+    '- اكتب بالعربية الفصحى فقرات متصلة مفهومة من ثلاث إلى ست فقرات، ولا تنسخ أسطر التفريغ كما هي، ولا تجعل كل جملة في سطر.\n' +
+    '- اترك كل عبارة مضطربة أو غير مفهومة من التفريغ، ولا تذكرها.\n' +
+    '- لا تضف حكماً أو معلومة أو دليلاً من عندك. انقل الآيات والأحاديث كما ذكرها الشيخ.\n' +
+    '- ضع في آخر كل فقرة رقم المقطع الذي أخذتها منه بين قوسين مثل [2].\n' +
+    '- إن لم يتبيّن من المقاطع قول الشيخ في السؤال فاكتب: لا جواب.\n' +
     'السؤال: ' + q + '\nالمقاطع:\n' +
-    top.map((h, i) => `[${i + 1}] ${h.title}${h.at >= 0 ? ' (الدقيقة ' + clock(h.at) + ')' : ''}: ${h.text}`).join('\n\n'), 1400);
+    top.map((h, i) => `[${i + 1}] ${h.title}${h.at >= 0 ? ' (الدقيقة ' + clock(h.at) + ')' : ''}: ${h.wide || h.text}`).join('\n\n'), 1400);
   const a = t.trim();
   return !a || /^لا جواب/.test(a) ? '' : a;
 }

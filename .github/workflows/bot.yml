@@ -114,3 +114,7 @@ jobs:
           if [ "${{ inputs.pic }}" = "true" ]; then
             curl -sS "$api/setMyProfilePhoto" -F 'photo={"type":"static","photo":"attach://p"}' -F "p=@pic.jpg" | jq -c '{ok, description}'
           fi
+      - name: Try the answer
+        run: |
+          sleep 5
+          curl -sS -m 90 "https://ibnalshabira-bot.www774475437.workers.dev/api/answer?q=%D8%AD%D9%83%D9%85%20%D8%B5%D9%84%D8%A7%D8%A9%20%D8%A7%D9%84%D8%AC%D9%85%D8%A7%D8%B9%D8%A9" | jq -r '.answer // .error' | head -c 2500 || true
