@@ -109,6 +109,7 @@ jobs:
           curl -sS "$api/setMyCommands" --form-string 'commands=[{"command":"start","description":"البداية وطريقة البحث"},{"command":"abwab","description":"الأبواب"},{"command":"durus","description":"الدروس والسلاسل والتزكيات"}]' | jq -c '{ok}'
           curl -sS "$api/setMyDescription" --form-string 'description=بوت البحث بالذكاء الاصطناعي في أجوبة ودروس وصوتيات الشيخ قايد بن غانم الشابرة حفظه الله. اكتب سؤالك أو اختر باباً، فيجيبك من كلام الشيخ نفسه مع الصوتية والتفريغ والدقيقة.' | jq -c '{ok}'
           curl -sS "$api/setMyShortDescription" --form-string 'short_description=البحث بالذكاء الاصطناعي في أجوبة الشيخ قايد الشابرة وصوتياته — من تطبيق ابن الشابرة' | jq -c '{ok}'
+          curl -sS "$api/setMyName" --form-string 'name=بحث دروس الشيخ' | jq -c '{ok, description}'
           curl -sS "$api/getMe" | jq -r '"bot: @" + .result.username'
           if [ "${{ inputs.pic }}" = "true" ]; then
             curl -sS "$api/setMyProfilePhoto" -F 'photo={"type":"static","photo":"attach://p"}' -F "p=@pic.jpg" | jq -c '{ok, description}'
