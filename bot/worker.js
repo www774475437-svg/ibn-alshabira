@@ -94,7 +94,7 @@ async function llm(env, prompt, max = 700) {
         try {
           const big = model.includes('gpt-oss');
           const r = await env.AI.run(model, big
-            ? { input: prompt, reasoning: { effort: 'low' }, max_output_tokens: max + 600 }
+            ? { input: prompt, reasoning: { effort: 'medium' }, max_output_tokens: max + 1500 }
             : { messages: [{ role: 'user', content: prompt }], max_tokens: max, temperature: 0.2 });
           const t = textOf(r);
           if (t) return t;
