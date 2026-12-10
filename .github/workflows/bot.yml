@@ -107,10 +107,7 @@ jobs:
           curl -sS "$api/setWebhook" --form-string "url=$url" --form-string "secret_token=$hook" \
             --form-string 'allowed_updates=["message","callback_query"]' | jq -c '{ok, description}'
           curl -sS "$api/setMyCommands" --form-string 'commands=[{"command":"start","description":"البداية وطريقة البحث"},{"command":"abwab","description":"الأبواب"},{"command":"durus","description":"الدروس والسلاسل والتزكيات"}]' | jq -c '{ok}'
-          curl -sS "$api/setMyDescription" --form-string 'description=بوت البحث بالذكاء الاصطناعي في أجوبة ودروس وصوتيات الشيخ قايد بن غانم الشابرة حفظه الله. اكتب سؤالك أو اختر باباً، فيجيبك من كلام الشيخ نفسه مع الصوتية والتفريغ والدقيقة.
-
-📢 قناة الشيخ: https://t.me/qaidghsh
-🎧 الصوتيات والمرئيات: https://t.me/QaidSandVe' | jq -c '{ok}'
+          curl -sS "$api/setMyDescription" --form-string $'description=بوت البحث بالذكاء الاصطناعي في أجوبة ودروس وصوتيات الشيخ قايد بن غانم الشابرة حفظه الله. اكتب سؤالك أو اختر باباً، فيجيبك من كلام الشيخ نفسه مع الصوتية والتفريغ والدقيقة.\n\n📢 قناة الشيخ: https://t.me/qaidghsh\n🎧 الصوتيات والمرئيات: https://t.me/QaidSandVe' | jq -c '{ok}'
           curl -sS "$api/setMyShortDescription" --form-string 'short_description=البحث بالذكاء الاصطناعي في أجوبة الشيخ قايد الشابرة وصوتياته. قناة الشيخ: t.me/qaidghsh' | jq -c '{ok}'
           curl -sS "$api/setMyName" --form-string 'name=بحث دروس الشيخ ابن الشابرة Ai' | jq -c '{ok, description}'
           curl -sS "$api/getMe" | jq -r '"bot: @" + .result.username'
