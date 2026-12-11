@@ -28,7 +28,7 @@ const clock = s => {
 };
 const cut = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
 const bare = t => t.replace(/[\u064b-\u065f\u0670\u0640]/g, '');
-const ICON = { a: '🎧', p: '📝', s: '📝' };
+const ICON = { a: '🎧', p: '📝', s: '📝', k: '📘' };
 
 async function tg(env, method, body) {
   const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
@@ -191,7 +191,63 @@ function spot(raw, tokens) {
   return best ? { at: best[0], text: segs.slice(segs.indexOf(best), segs.indexOf(best) + 3).map(s => s[1]).join(' ') } : null;
 }
 
+// ---- the sheikh's books: one piece at a time, with the book's link -------------
+async function bookPiece(env, chat, it, at) {
+  const c = await env.DB.prepare('SELECT at, raw FROM chunk WHERE item = ?1 AND at >= 0 AND at <= ?2 ORDER BY at DESC LIMIT 1')
+    .bind(it.n, Math.max(0, at | 0)).first();
+  if (!c) return say(env, chat, 'لم أجد هذا الموضع من الكتاب.');
+  const last = await env.DB.prepare('SELECT max(at) AS m FROM chunk WHERE item = ?1').bind(it.n).first();
+  const nav = [];
+  if (c.at < (last ? last.m : 0)) nav.push({ text: 'التالي ◀', callback_data: `o|${it.n}|${c.at + 1}` });
+  if (c.at > 0) nav.push({ text: '▶ السابق', callback_data: `o|${it.n}|${c.at - 1}` });
+  const keys = [];
+  if (nav.length) keys.push(nav);
+  if (it.url) keys.push([{ text: '📥 الكتاب كاملًا (PDF)', url: it.url }]);
+  return say(env, chat, cut(`📘 ${it.title}\n\n${c.raw}`, 4000), keys);
+}
+
+// ---- greetings and small talk, answered without searching ----------------------
+const SMALL = [
+  [/^(ال)?سلام عليكم|^السلام$/, 'وعليكم السلام ورحمة الله وبركاته 🌿\nأهلًا بك. اكتب سؤالك أو ما تبحث عنه في كلام الشيخ، أو اختر باباً:'],
+  [/^(هلا|اهلا|أهلا|مرحبا|مرحبًا|هاي|صباح|مساء)/, 'أهلًا وسهلًا بك 🌿\nاكتب سؤالك أو ما تبحث عنه في كلام الشيخ، أو اختر باباً:'],
+  [/^(كيف حالك|كيف الحال|كيفك|شلونك|كيف انت|كيف أنت)/, 'الحمد لله بخير، وأسأل الله أن تكون بخير 🌿\nبماذا أخدمك؟ اكتب سؤالك أو ما تبحث عنه في كلام الشيخ.'],
+  [/^(شكرا|شكرًا|جزاك الله|جزاكم الله|بارك الله|الله يجزاك|يعطيك العافيه|يعطيك العافية)/, 'وإياك، بارك الله فيك 🌿\nإن احتجت شيئًا آخر فاكتبه.'],
+  [/^(من انت|من أنت|ما انت|ما أنت|وش انت|ايش انت)/, 'أنا بوت البحث في أجوبة ودروس وصوتيات الشيخ قايد بن غانم الشابرة حفظه الله، من تطبيق «ابن الشابرة».\nأبحث لك في كلامه وكتبه، وأجمع لك ما قاله بالذكاء الاصطناعي مع الصوتيات والدقيقة.'],
+];
+function smallTalk(text) {
+  const t = text.replace(/[؟?!.،,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (t.split(' ').length > 6) return null;
+  for (const [re, reply] of SMALL) if (re.test(t)) return reply;
+  return null;
+}
+
+// ---- who the sheikh is: from his own biography book -----------------------------
+const ABOUT_RE = /(من هو|من هوا|نبذة|ترجمة|تعريف|سيرة|عرفني|عرّفني|تعرف).{0,25}(الشيخ|الشابرة|الشابره|قايد|ابن الشابرة)|^(الشيخ|ابن الشابرة)\s+(من هو|من)/;
+async function aboutSheikh(env, chat, q) {
+  await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
+  const rows = (await env.DB.prepare(
+    "SELECT c.raw, i.n, i.url, i.title FROM chunk c JOIN item i ON i.n = c.item WHERE i.kind = 'k' AND i.title LIKE '%ترجمة%' AND c.at >= 0 ORDER BY c.at LIMIT 8").all()).results;
+  const text = rows.map(r => r.raw).join('\n\n');
+  let a = '';
+  if (text) {
+    a = await llm(env, 'هذه ترجمة الشيخ قايد بن غانم الشابرة من كتاب ترجمته. عرّف بالشيخ تعريفاً مرتباً واضحاً بالعربية الفصحى من هذا النص فقط: ' +
+      'اسمه ونسبه، ومولده وبلده، وطلبه للعلم وشيوخه، ونشاطه الدعوي ومؤلفاته، بقدر ما ورد. لا تضف شيئاً من عندك.\n\nالسؤال: ' + q + '\n\nالنص:\n' + cut(text, 9000), 1200);
+  }
+  const keys = rows.length && rows[0].url ? [[{ text: '📘 ترجمة الشيخ كاملة (PDF)', url: rows[0].url }]] : [];
+  keys.push([{ text: '📚 الأبواب', callback_data: 'm|99' }]);
+  if (!a) a = 'الشيخ قايد بن غانم الشابرة حفظه الله، من اليمن، ومن طلاب الشيخ يحيى بن علي الحجوري.\n' +
+    'وتجد أجوبته ودروسه ومقالاته وكتبه في تطبيق «ابن الشابرة» وفي قناته: https://t.me/qaidghsh';
+  const ok = await tg(env, 'sendMessage', { chat_id: chat, text: '🌿 <b>عن الشيخ قايد بن غانم الشابرة</b>\n\n' + html(cut(a, 3600)),
+    parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: { inline_keyboard: keys } });
+  if (!ok) await say(env, chat, cut(a, 4000), keys);
+}
+
 async function onText(env, chat, text, label) {
+  if (!label) {
+    const reply = smallTalk(text);
+    if (reply) return say(env, chat, reply, topicKeys());
+    if (ABOUT_RE.test(text.replace(/[ًٌٍَُِّْـ]/g, ''))) return aboutSheikh(env, chat, text);
+  }
   if (norm(text).length < 2) return say(env, chat, 'اكتب ما تبحث عنه، مثل: حكم الأضحية، أو: الرد على الرافضة.');
   await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
   const hits = await search(env, text);
@@ -215,7 +271,7 @@ async function onText(env, chat, text, label) {
   await say(env, chat,
     `نتائج البحث عن «${cut(label || text, 80)}»:\n🎧 صوتية   📝 جواب أو مقالة   ⏱ الدقيقة التي ورد فيها الكلام\nاضغط على ما تريد.`, rows);
   // A question gets the gathered answer by itself.
-  if (!label && isQuestion(text) && (env.GEMINI_KEY || env.AI)) await answerFor(env, chat, text);
+  if (!label && (isQuestion(text) || norm(text).split(' ').length >= 2) && (env.GEMINI_KEY || env.AI)) await answerFor(env, chat, text);
 }
 
 // ---- one item -------------------------------------------------------------
@@ -225,6 +281,7 @@ const getItem = (env, n) => env.DB.prepare('SELECT * FROM item WHERE n = ?1').bi
 async function open(env, chat, n, at) {
   const it = await getItem(env, n);
   if (!it) return say(env, chat, 'لم يعد هذا موجودًا. ابحث من جديد.');
+  if (it.kind === 'k') return bookPiece(env, chat, it, at);
   if (it.kind !== 'a') return article(env, chat, it);
   let text = `🎧 ${it.title}\n📂 ${it.sec}` + (it.dur ? `\n⏱ المدة: ${clock(it.dur)}` : '');
   const keys = [];
@@ -391,10 +448,11 @@ async function gather(env, q, hits) {
   const top = hits.slice(0, 8);
   if (!top.length) return '';
   const t = await llm(env,
-    'أنت تكتب لطالب علم خلاصة ما قرره الشيخ قايد بن غانم الشابرة في السؤال، من المقاطع التالية فقط.\n' +
+    'أنت باحث شرعي متقن، تكتب لطالب علم خلاصة ما قرره الشيخ قايد بن غانم الشابرة في السؤال، من المقاطع التالية فقط. افهم السؤال جيداً قبل أن تجيب.\n' +
     'تنبيه: المقاطع الصوتية تفريغ آلي لكلام مسموع، فيها كلام السائل وكلام الشيخ معاً، وفيها أخطاء في الألفاظ.\n' +
     '- افهم مراد الشيخ نفسه، وفرّق بين ما يحكيه السائل أو ما ينقله الشيخ عن غيره ليردّ عليه، وبين القول الذي يقرره الشيخ. لا تنسب إلى الشيخ قولاً حكاه ليردّه.\n' +
-    '- ابدأ بالحكم الذي قرره الشيخ في جملة واضحة، ثم أدلته وتعليله كما ذكرها.\n' +
+    '- ابدأ بخلاصة قول الشيخ في جملة واضحة (وبالحكم إن كان السؤال عن حكم)، ثم أدلته وتعليله وتفصيله كما ذكرها.\n' +
+    '- المقاطع من صوتيات الشيخ وأجوبته ومقالاته وكتبه؛ فاجمع بينها جمعاً ذكياً، وقدّم الأوضح والأصرح، ولا تكرر المعنى.\n' +
     '- اكتب بالعربية الفصحى فقرات متصلة مفهومة من ثلاث إلى ست فقرات، ولا تنسخ أسطر التفريغ كما هي، ولا تجعل كل جملة في سطر.\n' +
     '- اترك كل عبارة مضطربة أو غير مفهومة من التفريغ، ولا تذكرها.\n' +
     '- لا تضف حكماً أو معلومة أو دليلاً من عندك. انقل الآيات والأحاديث كما ذكرها الشيخ.\n' +

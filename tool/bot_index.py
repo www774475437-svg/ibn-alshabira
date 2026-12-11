@@ -128,6 +128,30 @@ def article_items(fatwas):
         }
 
 
+def book_items(books_dir):
+    """The sheikh's books: books.json and <drive id>.txt (from pdftotext)."""
+    if not books_dir or not os.path.exists(os.path.join(books_dir, 'books.json')):
+        return
+    with open(os.path.join(books_dir, 'books.json'), encoding='utf-8') as f:
+        books = json.load(f)
+    for b in books:
+        path = os.path.join(books_dir, b['id'] + '.txt')
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding='utf-8', errors='ignore') as f:
+            body = f.read().replace('\f', '\n\n')
+        body = re.sub(r'[ \t]+', ' ', body)
+        body = re.sub(r'\n\s*\n\s*(\n\s*)+', '\n\n', body).strip()
+        if len(words(body)) < 200:   # a scanned book without text
+            continue
+        yield {
+            'id': 'k' + b['id'], 'kind': 'k', 'title': b['title'], 'sec': 'كتب الشيخ',
+            'url': 'https://drive.google.com/file/d/%s/view' % b['id'], 'dur': 0,
+            'a': None, 'd': None, 'date': '',
+            'pieces': [(i, p, p) for i, p in enumerate(split_text(body))],
+        }
+
+
 SCHOLARS = ('الحجوري', 'الحمادي', 'الزعكري', 'القدسي', 'القدسـي', 'الحضرمي', 'الخولاني', 'العماد', 'الحوباني')
 
 
@@ -172,7 +196,7 @@ def main():
 
     out, new, changed, same = [], 0, 0, 0
     live = set()
-    for it in list(audio_items(media_dir, tr_dir, sent)) + list(article_items(fatwas)):
+    for it in list(audio_items(media_dir, tr_dir, sent)) + list(article_items(fatwas)) + list(book_items(os.environ.get('BOOKS', ''))):
         live.add(it['id'])
         pieces = it.pop('pieces')[:SPAN - 1]
         h = hashlib.md5(json.dumps([it, pieces], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]

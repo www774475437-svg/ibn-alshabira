@@ -60,7 +60,30 @@ jobs:
           git clone -q --depth 1 --branch media --filter=blob:none --sparse "$REMOTE" media
           git -C media sparse-checkout set --no-cone recordings.json
           git clone -q --depth 1 --branch gh-pages --filter=blob:none --sparse "$REMOTE" site
-          git -C site sparse-checkout set --no-cone assets/assets/data/fatwas.json
+          git -C site sparse-checkout set --no-cone assets/assets/data/fatwas.json assets/assets/data/books.json
+      - name: The books' text (kept between runs)
+        uses: actions/cache@v4
+        with:
+          path: books
+          key: books-${{ hashFiles('site/assets/assets/data/books.json') }}
+          restore-keys: books-
+      - name: The sheikh's books
+        run: |
+          mkdir -p books
+          cp site/assets/assets/data/books.json books/books.json
+          command -v pdftotext >/dev/null || sudo apt-get install -y -qq poppler-utils >/dev/null
+          for id in $(jq -r '.[].id' books/books.json); do
+            [ -s "books/$id.txt" ] && continue
+            curl -sSL -m 180 -o "books/$id.pdf" "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t" || continue
+            if head -c 4 "books/$id.pdf" | grep -q '%PDF'; then
+              pdftotext -enc UTF-8 "books/$id.pdf" "books/$id.txt" || true
+            else
+              echo "not a pdf: $id"
+            fi
+            rm -f "books/$id.pdf"
+          done
+          for f in books/*.txt; do echo "$(wc -w < "$f") words  $f"; done
+          f=$(ls books/*.txt | head -1); [ -n "$f" ] && head -c 400 "$f" | tr '\n' ' '; echo
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -82,7 +105,7 @@ jobs:
           jq length ../../have.json
       - name: What is new
         run: |
-          python3 code/tool/bot_index.py media tr tg site/assets/assets/data/fatwas.json have.json out.sql
+          BOOKS=books python3 code/tool/bot_index.py media tr tg site/assets/assets/data/fatwas.json have.json out.sql
           wc -c out.sql
       - name: Into the index
         working-directory: code/bot
