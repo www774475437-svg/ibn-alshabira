@@ -140,6 +140,11 @@ def book_items(books_dir):
             continue
         with open(path, encoding='utf-8', errors='ignore') as f:
             body = f.read().replace('\f', '\n\n')
+        body = re.sub('[\u200e\u200f\u202a-\u202e\u2066-\u2069\uf000-\uf8ff]', '', body)
+        # Some PDFs keep a fatha in place of each space between words.
+        fat, sp = body.count('\u064e'), body.count(' ')
+        if fat > sp * 0.4:
+            body = re.sub('(?<=\\S)\u064e+(?=\\S)', ' ', body)
         body = re.sub(r'[ \t]+', ' ', body)
         body = re.sub(r'\n\s*\n\s*(\n\s*)+', '\n\n', body).strip()
         if len(words(body)) < 200:   # a scanned book without text
