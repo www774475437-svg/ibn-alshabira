@@ -8,11 +8,11 @@ import '../widgets/source_book.dart';
 import 'audio_library.dart';
 
 /// A series of the sheikh's lessons with its book, its videos and its index.
-class Series {
+class LessonSeries {
   final String title, about, introducedBy, bookTitle, bookTelegram, playlist, playStore;
   final List<(int audio, int index, String name)> lessons;
   final List<(String title, String telegram)> moreBooks;
-  const Series({
+  const LessonSeries({
     required this.title,
     required this.about,
     required this.introducedBy,
@@ -26,7 +26,7 @@ class Series {
 }
 
 /// «كلمة التوحيد»: twelve lessons on the book of the same name.
-const tawhidSeries = Series(
+const tawhidSeries = LessonSeries(
   title: 'كلمة التوحيد',
   about: 'معناها وأركانها وشروطها وفضائلها وثمارها ونواقضها، وكيف يدخل الشخص في الإسلام وكيف ينطقها. '
       'اثنا عشر درسًا صوتيًا في شرح الكتاب، بالأدلة الشرعية.',
@@ -70,15 +70,15 @@ Book? _bookNamed(String title) {
   return null;
 }
 
-class SeriesScreen extends StatefulWidget {
-  final Series series;
-  const SeriesScreen({super.key, this.series = tawhidSeries});
+class LessonSeriesScreen extends StatefulWidget {
+  final LessonSeries series;
+  const LessonSeriesScreen({super.key, this.series = tawhidSeries});
 
   @override
-  State<SeriesScreen> createState() => _SeriesScreenState();
+  State<LessonSeriesScreen> createState() => _LessonSeriesScreenState();
 }
 
-class _SeriesScreenState extends State<SeriesScreen> {
+class _LessonSeriesScreenState extends State<LessonSeriesScreen> {
   Map<int, Recording> _byId = {};
 
   @override

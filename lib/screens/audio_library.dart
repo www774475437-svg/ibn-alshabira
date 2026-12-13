@@ -154,7 +154,7 @@ class AudioLibraryScreen extends StatelessWidget {
                   color: Tint.teal,
                   title: 'سلسلة دروس «كلمة التوحيد»',
                   subtitle: '12 درسًا في شرح الكتاب، مع الكتاب والفيديو',
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SeriesScreen())),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonSeriesScreen())),
                 ),
               ),
               const _Recordings(),
