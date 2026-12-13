@@ -1,3 +1,4 @@
+import 'tawhid_screen.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -145,6 +146,17 @@ class AudioLibraryScreen extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
             children: [
+              // The series «كلمة التوحيد», first: twelve lessons with the book.
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: SoftTile(
+                  icon: Icons.workspace_premium_outlined,
+                  color: Tint.teal,
+                  title: 'سلسلة دروس «كلمة التوحيد»',
+                  subtitle: '12 درسًا في شرح الكتاب، مع الكتاب والفيديو',
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SeriesScreen())),
+                ),
+              ),
               const _Recordings(),
               for (final g in groups.entries) ...[
                 Padding(

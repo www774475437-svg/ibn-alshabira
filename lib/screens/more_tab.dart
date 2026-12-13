@@ -32,6 +32,7 @@ import 'tools_screens.dart';
 import 'profile_screen.dart';
 import 'widgets_screen.dart';
 import 'hijri_screen.dart';
+import 'tawhid_screen.dart';
 import '../services/cloud.dart';
 
 class MoreTab extends StatelessWidget {
@@ -46,6 +47,7 @@ class MoreTab extends StatelessWidget {
     final cloud = Cloud.instance;
     // Every tool in one tidy grid, instead of a long list of big cards.
     final tools = <_Tool>[
+      _Tool(Icons.workspace_premium_outlined, 'كلمة التوحيد', Tint.teal, () => _go(context, const SeriesScreen())),
       _Tool(Icons.auto_stories_outlined, 'المصحف', Tint.brown, () => _go(context, const QuranScreen())),
       _Tool(Icons.flag_outlined, 'الختمة', Tint.orange, () => _go(context, const KhatmaScreen())),
       _Tool(Icons.mosque_outlined, 'الصلاة والقبلة', Tint.blue, () => openPrayer(context)),
