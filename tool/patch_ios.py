@@ -26,7 +26,8 @@ p["NSLocationWhenInUseUsageDescription"] = "يُستعمل موقعك على ج�
 p["NSMotionUsageDescription"] = "تُستعمل بوصلة الجهاز لإظهار اتجاه القبلة."
 p["UIBackgroundModes"] = ["audio"]
 p["GIDClientID"] = IOS_CLIENT + ".apps.googleusercontent.com"
-p["CFBundleURLTypes"] = [{"CFBundleTypeRole": "Editor", "CFBundleURLSchemes": ["com.googleusercontent.apps." + IOS_CLIENT]}]
+p["CFBundleURLTypes"] = [{"CFBundleTypeRole": "Editor", "CFBundleURLSchemes": ["com.googleusercontent.apps." + IOS_CLIENT]}, {"CFBundleTypeRole": "Viewer", "CFBundleURLName": "open", "CFBundleURLSchemes": ["ibnalshabira"]}]
+p["FlutterDeepLinkingEnabled"] = True
 p["UISupportedInterfaceOrientations"] = ["UIInterfaceOrientationPortrait"]
 p["UIRequiresFullScreen"] = True
 with info.open("wb") as f:
