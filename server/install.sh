@@ -30,13 +30,13 @@ U
 
 # «ابن الشابرة»
 unit ibn-audio       "ibn audio"         "*:0/10"
-unit ibn-publish     "ibn publish"       "*:0/5"
+unit ibn-publish     "ibn publish"       "*:0/2"
 unit ibn-stats-check "ibn stats check"   "*:0/30"
 unit ibn-stats-full  "ibn stats full"    "*-*-* 01,07,13,19:23:00" "Fri *-*-* 17:23:00" "Fri *-*-* 18:41:00"
 unit ibn-sync        "ibn sync"          "*-*-* 0/2:17:00"
 # «العماد»
 unit alemad-site       "alemad site"       "*:17"
-unit alemad-publish    "alemad publish"    "*:0/30"
+unit alemad-publish    "alemad publish"    "*:0/2"
 unit alemad-stats-check "alemad stats check" "*:0/30"
 unit alemad-stats-full "alemad stats full" "*-*-* 01,07,13,19:23:00" "Fri *-*-* 17:23:00" "Fri *-*-* 18:41:00"
 
