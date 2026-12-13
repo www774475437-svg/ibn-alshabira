@@ -4,8 +4,6 @@ name: Channel posts for installed apps (every 2 hours)
 # small files. Installed apps take from them what is new, what the sheikh
 # corrected and what he deleted, without a new version of the app.
 on:
-  schedule:
-    - cron: '17 */2 * * *'
   workflow_dispatch:
 
 permissions:

@@ -1,7 +1,5 @@
 name: Publish from the app to Telegram
 on:
-  schedule:
-    - cron: '*/5 * * * *'
   workflow_dispatch:
 concurrency:
   group: media-branch-publish
