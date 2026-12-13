@@ -32,152 +32,159 @@ import 'tools_screens.dart';
 import 'profile_screen.dart';
 import 'widgets_screen.dart';
 import 'hijri_screen.dart';
-import '../widgets/sky_card.dart';
 import '../services/cloud.dart';
 
 class MoreTab extends StatelessWidget {
   const MoreTab({super.key});
 
+  void _go(BuildContext context, Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+
   @override
   Widget build(BuildContext context) {
     final repo = Repository.instance;
+    final cloud = Cloud.instance;
+    // Every tool in one tidy grid, instead of a long list of big cards.
+    final tools = <_Tool>[
+      _Tool(Icons.auto_stories_outlined, 'المصحف', Tint.brown, () => _go(context, const QuranScreen())),
+      _Tool(Icons.flag_outlined, 'الختمة', Tint.orange, () => _go(context, const KhatmaScreen())),
+      _Tool(Icons.mosque_outlined, 'الصلاة والقبلة', Tint.blue, () => openPrayer(context)),
+      _Tool(Icons.spa_outlined, 'الأذكار', Tint.green, () => _go(context, const AdhkarScreen())),
+      _Tool(Icons.headphones_rounded, 'الدروس الصوتية', Tint.teal, () => _go(context, const AudioLibraryScreen())),
+      _Tool(Icons.play_circle_outline, 'المرئيات', Tint.rose, () => _go(context, const VideosScreen())),
+      _Tool(Icons.quiz_outlined, 'الأسئلة والأجوبة', Tint.purple, () => openQuiz(context)),
+      _Tool(Icons.calendar_month_outlined, 'التقويم الهجري', Tint.teal, () => _go(context, const HijriScreen())),
+      if (cloud.zakatOn || cloud.isAdmin)
+        _Tool(Icons.calculate_outlined, 'حاسبة الزكاة', Tint.orange, () => _go(context, const ZakatScreen())),
+      if (lessonsVisible() || cloud.isAdmin)
+        _Tool(Icons.event_note_outlined, 'جدول الدروس', Tint.blue, () => _go(context, const LessonsScreen())),
+      _Tool(Icons.local_library_outlined, 'كتب ينصح بها', Tint.green, () => _go(context, const RecommendedBooksScreen())),
+      _Tool(Icons.headset_mic_outlined, 'دروس الحجوري', Tint.purple, () => _go(context, const HajuriScreen())),
+    ];
     return Scaffold(
       appBar: AppBar(title: const Text('المزيد')),
       body: ListenableBuilder(
-        listenable: Listenable.merge([repo, Cloud.instance]),
+        listenable: Listenable.merge([repo, cloud]),
         builder: (context, _) => ListView(
           padding: EdgeInsets.only(top: 8, bottom: 24 + barRoom(context)),
           children: [
             const MyPageCard(),
-            _BigCard(
-              icon: Icons.auto_stories_outlined,
-              title: 'المصحف',
-              subtitle: 'مصحف المدينة برواية حفص، بلا إنترنت',
-              color: kGold,
-              fg: const Color(0xFF1B1B1B),
-              iconColor: const Color(0xFF1B1B1B),
-              onTap: () =>
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuranScreen())),
-            ),
-            const KhatmaCard(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: PrayerSkyCard(onTap: () => openPrayer(context)),
-            ),
-            _BigCard(
-              icon: Icons.spa_outlined,
-              title: 'الأذكار',
-              subtitle: 'مختصر الأذكار للشيخ، وعدّاد التسبيح',
-              color: const Color(0xFF4F8A68),
-              onTap: () =>
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdhkarScreen())),
-            ),
-            _BigCard(
-              icon: Icons.headphones_rounded,
-              title: 'دروس الشيخ يحيى الحجوري',
-              subtitle: 'شرح تفسير ابن كثير مسموعًا، سورة سورة',
-              color: const Color(0xFF6D4C9F),
-              onTap: () =>
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HajuriScreen())),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-              child: Row(children: [
-                Expanded(
-                  child: _MiniCard(
-                    icon: Icons.calendar_month_outlined,
-                    title: 'التقويم الهجري',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HijriScreen())),
-                  ),
-                ),
-                if (Cloud.instance.zakatOn || Cloud.instance.isAdmin) const SizedBox(width: 8),
-                if (Cloud.instance.zakatOn || Cloud.instance.isAdmin)
-                Expanded(
-                  child: _MiniCard(
-                    icon: Icons.calculate_outlined,
-                    title: 'حاسبة الزكاة',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ZakatScreen())),
-                  ),
-                ),
-                if (lessonsVisible() || Cloud.instance.isAdmin) const SizedBox(width: 8),
-                if (lessonsVisible() || Cloud.instance.isAdmin)
-                Expanded(
-                  child: _MiniCard(
-                    icon: Icons.event_note_outlined,
-                    title: 'جدول الدروس',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonsScreen())),
-                  ),
-                ),
-              ]),
-            ),
-            _BigCard(
-              icon: Icons.quiz_outlined,
-              title: 'الأسئلة والأجوبة',
-              subtitle: 'اختبر علمك بأسئلة الشيخ، والمتصدرون',
-              color: const Color(0xFF527BA6),
-              onTap: () => openQuiz(context),
-            ),
-            // A small gold strip: channels and accounts of the sheikh and of those the staff add.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Pulse(child: Material(
-                color: isCalm(context) ? (Theme.of(context).cardTheme.color ?? Colors.white) : kGold.withValues(alpha: 0.16),
-                elevation: isCalm(context) ? .6 : 0,
-                shadowColor: Colors.black26,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(isCalm(context) ? 20 : 14),
-                  side: isCalm(context) ? BorderSide.none : const BorderSide(color: kGold),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const AccountsScreen())),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    child: Row(
-                      children: [
-                        Icon(Icons.campaign_outlined, color: kGoldChip, size: 22),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text('قنوات وحسابات أنصح بها',
-                              style: TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 15)),
-                        ),
-                        Icon(Icons.chevron_left, size: 20),
-                      ],
+            const _Group('الأدوات'),
+            _ToolGrid(tools),
+            const _Group('الشيخ'),
+            _Section(children: [
+              ListTile(
+                leading: const _IconBox(Icons.person_outline),
+                title: const Text('عن الشيخ'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => _go(context, const AboutSheikhScreen()),
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.campaign_outlined),
+                title: const Text('من القناة على تيلجرام'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => _go(context, const ChannelScreen()),
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.groups_outlined),
+                title: const Text('المشايخ الثقات المعتمدون'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => _go(context, const ScholarsScreen()),
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.recommend_outlined),
+                title: const Text('قنوات وحسابات أنصح بها'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => _go(context, const AccountsScreen()),
+              ),
+              if (cloud.schedule.trim().isNotEmpty)
+                ListTile(
+                  leading: const _IconBox(Icons.event_available_outlined),
+                  title: const Text('جدول دروس الشيخ'),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('جدول دروس الشيخ'),
+                      content: SingleChildScrollView(
+                        child: SelectableText(cloud.schedule, style: const TextStyle(height: 1.9)),
+                      ),
+                      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق'))],
                     ),
                   ),
                 ),
-              )),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.send_outlined, size: 18),
-                label: const Text('أرسل التطبيق لصديق'),
-                onPressed: () {
-                  Cloud.instance.countAppShare();
-                  Share.share(shareAppText());
-                },
+              ExpansionTile(
+                leading: const _IconBox(Icons.link),
+                title: const Text('حسابات الشيخ الرسمية'),
+                shape: const Border(),
+                children: [
+                  for (final l in repo.sheikhLinks)
+                    ListTile(
+                      leading: _IconBox(platformIcon(l.platform)),
+                      title: Text(l.name),
+                      subtitle: l.url.isEmpty ? const Text('يُضاف قريباً') : null,
+                      trailing: const Icon(Icons.chevron_left),
+                      enabled: l.url.isNotEmpty,
+                      onTap: () => openUrl(context, l.url),
+                    ),
+                ],
               ),
-            ),
-            const _Group('الحساب'),
+            ]),
+            const _Group('التواصل'),
             _Section(children: [
               ListTile(
-                leading: const _IconBox(Icons.manage_accounts_outlined),
-                title: Text(Cloud.instance.user == null ? 'تسجيل الدخول أو إنشاء حساب' : 'حسابي'),
-                subtitle: Text(Cloud.instance.user == null
-                    ? 'اختياري؛ بجوجل أو Apple أو البريد'
-                    : 'بياناتك وتسجيل الخروج وحذف الحساب'),
+                leading: const _IconBox(Icons.forum_outlined),
+                title: const Text('اسأل الشيخ'),
                 trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const AccountScreen())),
+                onTap: () => _go(context, const AskScreen()),
               ),
               ListTile(
-                leading: const _IconBox(Icons.trending_up),
-                title: const Text('الأكثر قراءة'),
+                leading: const _IconBox(Icons.code),
+                title: const Text('تواصل مع المطوّر'),
+                subtitle: Text(repo.developerName),
                 trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const MostReadScreen())),
+                onTap: () => openUrl(context, repo.developerUrl),
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.lightbulb_outline),
+                title: const Text('اقتراح للمطوّر'),
+                subtitle: const Text('فكرة أو ملاحظة تحسّن التطبيق'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () async {
+                  final c = TextEditingController();
+                  final text = await showDialog<String>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('اقتراح للمطوّر'),
+                      content: TextField(
+                        controller: c,
+                        autofocus: true,
+                        maxLines: 5,
+                        maxLength: 1500,
+                        decoration: const InputDecoration(
+                            hintText: 'اكتب اقتراحك أو ملاحظتك', border: OutlineInputBorder()),
+                      ),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+                        FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('إرسال')),
+                      ],
+                    ),
+                  );
+                  if (text == null || text.trim().length < 3) return;
+                  final err = await Cloud.instance.suggest(text);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(err ?? 'وصل اقتراحك، جزاك الله خيراً')));
+                },
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.send_outlined),
+                title: const Text('أرسل التطبيق لصديق'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () {
+                  cloud.countAppShare();
+                  Share.share(shareAppText());
+                },
               ),
             ]),
             if (Cloud.instance.ready && Cloud.instance.isAdmin) ...[
@@ -220,155 +227,62 @@ class MoreTab extends StatelessWidget {
                 ),
               ]),
             ],
-            const _Group('التعريف بالشيخ وحساباته'),
+            const _Group('الحساب والإعدادات'),
             _Section(children: [
               ListTile(
-                leading: const _IconBox(Icons.person_outline),
-                title: const Text('عن الشيخ'),
+                leading: const _IconBox(Icons.manage_accounts_outlined),
+                title: Text(cloud.user == null ? 'تسجيل الدخول أو إنشاء حساب' : 'حسابي'),
+                subtitle: Text(cloud.user == null
+                    ? 'اختياري؛ بجوجل أو Apple أو البريد'
+                    : 'بياناتك وتسجيل الخروج وحذف الحساب'),
                 trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const AboutSheikhScreen())),
+                onTap: () => _go(context, const AccountScreen()),
               ),
               ListTile(
-                leading: const _IconBox(Icons.campaign_outlined),
-                title: const Text('من القناة على تيلجرام'),
+                leading: const _IconBox(Icons.trending_up),
+                title: const Text('الأكثر قراءة'),
                 trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const ChannelScreen())),
+                onTap: () => _go(context, const MostReadScreen()),
               ),
               ListTile(
-                leading: const _IconBox(Icons.headphones),
-                title: const Text('الدروس والتسجيلات الصوتية'),
-                subtitle: const Text('سلاسل الدروس وتسجيلات الشيخ'),
+                leading: const _IconBox(Icons.tune),
+                title: const Text('الإعدادات'),
+                subtitle: const Text('الألوان والخط والمظهر والتنبيهات'),
                 trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const AudioLibraryScreen())),
+                onTap: () => _go(context, const SettingsScreen()),
               ),
               ListTile(
-                leading: const _IconBox(Icons.local_library_outlined),
-                title: const Text('كتب ينصح بها الشيخ'),
-                subtitle: const Text('كتب مختارة لطلبة العلم'),
+                leading: const _IconBox(Icons.info_outline),
+                title: const Text('عن التطبيق'),
+                subtitle: const Text('التحميل والموقع والنسخة الاحتياطية وما الجديد'),
                 trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const RecommendedBooksScreen())),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.play_circle_outline),
-                title: const Text('المرئيات'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const VideosScreen())),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.groups_outlined),
-                title: const Text('المشايخ الثقات المعتمدون'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const ScholarsScreen())),
-              ),
-              if (Cloud.instance.schedule.trim().isNotEmpty)
-                ListTile(
-                  leading: const _IconBox(Icons.event_available_outlined),
-                  title: const Text('جدول دروس الشيخ'),
-                  trailing: const Icon(Icons.chevron_left),
-                  onTap: () => showDialog(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('جدول دروس الشيخ'),
-                      content: SingleChildScrollView(
-                        child: SelectableText(Cloud.instance.schedule, style: const TextStyle(height: 1.9)),
-                      ),
-                      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق'))],
-                    ),
-                  ),
-                ),
-              ExpansionTile(
-                leading: const _IconBox(Icons.link),
-                title: const Text('حسابات الشيخ الرسمية'),
-                shape: const Border(),
-                children: [
-                  for (final l in repo.sheikhLinks)
-                    ListTile(
-                      leading: _IconBox(platformIcon(l.platform)),
-                      title: Text(l.name),
-                      subtitle: l.url.isEmpty ? const Text('يُضاف قريباً') : null,
-                      trailing: const Icon(Icons.chevron_left),
-                      enabled: l.url.isNotEmpty,
-                      onTap: () => openUrl(context, l.url),
-                    ),
-                ],
+                onTap: () => _go(context, const AppInfoScreen()),
               ),
             ]),
-            const _Group('التواصل'),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// «الإعدادات»: every setting, in its own page, in three tidy groups.
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = Repository.instance;
+    return Scaffold(
+      appBar: AppBar(title: const Text('الإعدادات')),
+      body: ListenableBuilder(
+        listenable: Listenable.merge([repo, Cloud.instance]),
+        builder: (context, _) => ListView(
+          padding: const EdgeInsets.only(top: 8, bottom: 32),
+          children: [
+            const _Group('الشكل والخط'),
             _Section(children: [
-              ListTile(
-                leading: const _IconBox(Icons.forum_outlined),
-                title: const Text('اسأل الشيخ'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const AskScreen())),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.code),
-                title: const Text('تواصل مع المطوّر'),
-                subtitle: Text(repo.developerName),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => openUrl(context, repo.developerUrl),
-              ),
-            ]),
-            const _Group('الإعدادات'),
-            _Section(children: [
-              if (!kIsWeb && (Cloud.instance.sunanOn || Cloud.instance.isAdmin))
-                ListTile(
-                  leading: const _IconBox(Icons.notifications_active_outlined),
-                  title: const Text('تذكيرات السنن'),
-                  subtitle: const Text('الكهف يوم الجمعة، وصيام الاثنين والخميس والأيام البيض'),
-                  trailing: const Icon(Icons.chevron_left),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SunanScreen())),
-                ),
-              ListTile(
-                leading: const _IconBox(Icons.mosque_outlined),
-                title: const Text('مواقيت الصلاة والقبلة'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => openPrayer(context),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.palette_outlined),
-                title: const Text('شعار التطبيق'),
-                subtitle: const Text('اختر الشعار الذي يظهر في التطبيق وعلى شاشة الجوال'),
-                trailing: ClipRRect(borderRadius: BorderRadius.circular(8), child: const AppLogo(size: 36)),
-                onTap: () => showModalBottomSheet(context: context, showDragHandle: true, builder: (_) => const _LogoPicker()),
-              ),
-              if (!kIsWeb) ...[
-                SwitchListTile(
-                  secondary: const _IconBox(Icons.notifications_active_outlined),
-                  title: const Text('تنبيه «جواب اليوم»'),
-                  value: repo.dailyNotification,
-                  onChanged: (v) {
-                    repo.setDailyNotification(v);
-                    DailyNotifications.setEnabled(v,
-                        hour: repo.notifyHour, minute: repo.notifyMinute);
-                  },
-                ),
-                ListTile(
-                  leading: const _IconBox(Icons.schedule),
-                  title: const Text('وقت التنبيه'),
-                  enabled: repo.dailyNotification,
-                  trailing: Text(
-                    TimeOfDay(hour: repo.notifyHour, minute: repo.notifyMinute).format(context),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  onTap: () async {
-                    final t = await showTimePicker(
-                      context: context,
-                      initialTime: TimeOfDay(hour: repo.notifyHour, minute: repo.notifyMinute),
-                    );
-                    if (t == null) return;
-                    repo.setNotifyTime(t.hour, t.minute);
-                    DailyNotifications.setEnabled(true, hour: t.hour, minute: t.minute);
-                  },
-                ),
-              ],
               ListTile(
                 leading: const _IconBox(Icons.palette_outlined),
                 title: const Text('ألوان التطبيق'),
@@ -401,6 +315,27 @@ class MoreTab extends StatelessWidget {
                 ),
               ),
               ListTile(
+                leading: const _IconBox(Icons.format_size),
+                title: const Text('حجم الخط'),
+                subtitle: Slider(
+                  value: repo.fontScale,
+                  min: 0.85,
+                  max: 1.5,
+                  divisions: 13,
+                  onChanged: repo.setFontScale,
+                ),
+              ),
+              SwitchListTile(
+                secondary: const _IconBox(Icons.text_increase),
+                title: const Text('الخط الكبير'),
+                subtitle: const Text('لمن يحتاج خطاً أوضح'),
+                value: repo.fontScale >= 1.3,
+                onChanged: (v) {
+                  repo.setFontScale(v ? 1.35 : 1.0);
+                  repo.saveReadingScale(v ? 1.3 : 1.0);
+                },
+              ),
+              ListTile(
                 leading: const _IconBox(Icons.dark_mode_outlined),
                 title: const Text('المظهر'),
                 // One menu: 3 = dark after sunset, light by day.
@@ -431,22 +366,53 @@ class MoreTab extends StatelessWidget {
                 onChanged: repo.setEasyMode,
               ),
               ListTile(
-                leading: const _IconBox(Icons.widgets_outlined),
-                title: const Text('ويدجت الشاشة الرئيسية'),
-                subtitle: const Text('جواب اليوم، ذِكر، قراءتي، سؤال اليوم، بطولة الجمعة، المواقيت'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WidgetsScreen())),
+                leading: const _IconBox(Icons.palette_outlined),
+                title: const Text('شعار التطبيق'),
+                subtitle: const Text('اختر الشعار الذي يظهر في التطبيق وعلى شاشة الجوال'),
+                trailing: ClipRRect(borderRadius: BorderRadius.circular(8), child: const AppLogo(size: 36)),
+                onTap: () => showModalBottomSheet(context: context, showDragHandle: true, builder: (_) => const _LogoPicker()),
               ),
-              SwitchListTile(
-                secondary: const _IconBox(Icons.text_increase),
-                title: const Text('الخط الكبير'),
-                subtitle: const Text('لمن يحتاج خطاً أوضح'),
-                value: repo.fontScale >= 1.3,
-                onChanged: (v) {
-                  repo.setFontScale(v ? 1.35 : 1.0);
-                  repo.saveReadingScale(v ? 1.3 : 1.0);
-                },
-              ),
+            ]),
+            const _Group('التنبيهات'),
+            _Section(children: [
+              if (!kIsWeb) ...[
+                SwitchListTile(
+                  secondary: const _IconBox(Icons.notifications_active_outlined),
+                  title: const Text('تنبيه «جواب اليوم»'),
+                  value: repo.dailyNotification,
+                  onChanged: (v) {
+                    repo.setDailyNotification(v);
+                    DailyNotifications.setEnabled(v,
+                        hour: repo.notifyHour, minute: repo.notifyMinute);
+                  },
+                ),
+                ListTile(
+                  leading: const _IconBox(Icons.schedule),
+                  title: const Text('وقت التنبيه'),
+                  enabled: repo.dailyNotification,
+                  trailing: Text(
+                    TimeOfDay(hour: repo.notifyHour, minute: repo.notifyMinute).format(context),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  onTap: () async {
+                    final t = await showTimePicker(
+                      context: context,
+                      initialTime: TimeOfDay(hour: repo.notifyHour, minute: repo.notifyMinute),
+                    );
+                    if (t == null) return;
+                    repo.setNotifyTime(t.hour, t.minute);
+                    DailyNotifications.setEnabled(true, hour: t.hour, minute: t.minute);
+                  },
+                ),
+              ],
+              if (!kIsWeb && (Cloud.instance.sunanOn || Cloud.instance.isAdmin))
+                ListTile(
+                  leading: const _IconBox(Icons.notifications_active_outlined),
+                  title: const Text('تذكيرات السنن'),
+                  subtitle: const Text('الكهف يوم الجمعة، وصيام الاثنين والخميس والأيام البيض'),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SunanScreen())),
+                ),
               ListTile(
                 leading: const _IconBox(Icons.local_fire_department_outlined),
                 title: const Text('الوِرد اليومي من الأجوبة'),
@@ -463,19 +429,41 @@ class MoreTab extends StatelessWidget {
                   ],
                 ),
               ),
+            ]),
+            const _Group('أخرى'),
+            _Section(children: [
               ListTile(
-                leading: const _IconBox(Icons.format_size),
-                title: const Text('حجم الخط'),
-                subtitle: Slider(
-                  value: repo.fontScale,
-                  min: 0.85,
-                  max: 1.5,
-                  divisions: 13,
-                  onChanged: repo.setFontScale,
-                ),
+                leading: const _IconBox(Icons.mosque_outlined),
+                title: const Text('مواقيت الصلاة والقبلة'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => openPrayer(context),
+              ),
+              ListTile(
+                leading: const _IconBox(Icons.widgets_outlined),
+                title: const Text('ويدجت الشاشة الرئيسية'),
+                subtitle: const Text('جواب اليوم، ذِكر، قراءتي، سؤال اليوم، بطولة الجمعة، المواقيت'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WidgetsScreen())),
               ),
             ]),
-            const _Group('التطبيق والموقع'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// «عن التطبيق»: downloading, the site, the backup, what is new, the privacy.
+class AppInfoScreen extends StatelessWidget {
+  const AppInfoScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('عن التطبيق')),
+      body: ListView(
+        padding: const EdgeInsets.only(top: 8, bottom: 32),
+        children: [
             _Section(children: [
               if (!kIsWeb)
                 ListTile(
@@ -527,38 +515,6 @@ class MoreTab extends StatelessWidget {
             const _Group('عن التطبيق'),
             _Section(children: [
               ListTile(
-                leading: const _IconBox(Icons.lightbulb_outline),
-                title: const Text('اقتراح للمطوّر'),
-                subtitle: const Text('فكرة أو ملاحظة تحسّن التطبيق'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () async {
-                  final c = TextEditingController();
-                  final text = await showDialog<String>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('اقتراح للمطوّر'),
-                      content: TextField(
-                        controller: c,
-                        autofocus: true,
-                        maxLines: 5,
-                        maxLength: 1500,
-                        decoration: const InputDecoration(
-                            hintText: 'اكتب اقتراحك أو ملاحظتك', border: OutlineInputBorder()),
-                      ),
-                      actions: [
-                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-                        FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('إرسال')),
-                      ],
-                    ),
-                  );
-                  if (text == null || text.trim().length < 3) return;
-                  final err = await Cloud.instance.suggest(text);
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(err ?? 'وصل اقتراحك، جزاك الله خيراً')));
-                },
-              ),
-              ListTile(
                 leading: const _IconBox(Icons.new_releases_outlined),
                 title: const Text('ما الجديد'),
                 trailing: const Icon(Icons.chevron_left),
@@ -586,12 +542,92 @@ class MoreTab extends StatelessWidget {
                 ),
               ),
             ]),
-            const SizedBox(height: 24),
-          ],
-        ),
+        ],
       ),
     );
   }
+}
+
+/// One tool in the grid: a gradient square and its name under it.
+class _Tool {
+  final IconData icon;
+  final String title;
+  final Color color;
+  final VoidCallback onTap;
+  const _Tool(this.icon, this.title, this.color, this.onTap);
+}
+
+/// The tools, three or four in a row, in one white rounded card.
+class _ToolGrid extends StatelessWidget {
+  final List<_Tool> tools;
+  const _ToolGrid(this.tools);
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 14),
+      padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .25 : .04), blurRadius: 14, offset: const Offset(0, 4))],
+      ),
+      child: LayoutBuilder(builder: (context, box) {
+        final perRow = box.maxWidth >= 560 ? 6 : (box.maxWidth >= 330 ? 4 : 3);
+        final w = box.maxWidth / perRow;
+        return Wrap(
+          children: [
+            for (final t in tools)
+              SizedBox(
+                width: w,
+                child: Pulse(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: t.onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 4, 2, 12),
+                      child: Column(children: [
+                        _GradientIcon(t.icon, t.color),
+                        const SizedBox(height: 7),
+                        Text(t.title,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            style: const TextStyle(fontFamily: kUiFont, fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.25)),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+/// A rounded square whose colour runs softly from light to deep, as in «تبيان القرآن».
+class _GradientIcon extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  const _GradientIcon(this.icon, this.color);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 50,
+        height: 50,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [Color.lerp(color, Colors.white, .28)!, color, Color.lerp(color, Colors.black, .12)!],
+            stops: const [0, .55, 1],
+          ),
+          boxShadow: [BoxShadow(color: color.withValues(alpha: .30), blurRadius: 10, offset: const Offset(0, 4))],
+        ),
+        child: Icon(icon, color: Colors.white, size: 26),
+      );
 }
 
 Widget _soon(BuildContext context, IconData icon, String title, String text) => ListTile(
@@ -608,109 +644,6 @@ Widget _soon(BuildContext context, IconData icon, String title, String text) => 
       onTap: () => Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => ComingSoonScreen(title: title, icon: icon, text: text))),
     );
-
-/// A wide coloured card: the mushaf and the adhkar look alike.
-class _BigCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color color;
-  final Color fg;
-  final Color iconColor;
-  final VoidCallback onTap;
-  const _BigCard(
-      {required this.icon,
-      required this.title,
-      required this.subtitle,
-      required this.color,
-      required this.onTap,
-      this.fg = Colors.white,
-      this.iconColor = kGold});
-
-  @override
-  Widget build(BuildContext context) => isCalm(context) ? _calm(context) : _coloured(context);
-
-  /// The calm look: one white card; the colour lives only in the icon's square.
-  Widget _calm(BuildContext context) {
-    final tint = color == kGold ? const Color(0xFFB08A2E) : color;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-      child: Pulse(
-        child: DecoratedBox(
-          decoration: calmCard(context),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(24),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                child: Row(children: [
-                  SoftIcon(icon, softOf(tint), size: 46),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(title, style: const TextStyle(fontFamily: kUiFont, fontSize: 18, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 2),
-                      Text(subtitle,
-                          style: TextStyle(fontSize: 13.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    ]),
-                  ),
-                  Icon(Icons.chevron_left, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                ]),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _coloured(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-        child: Pulse(
-          child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [BoxShadow(color: color.withValues(alpha: .28), blurRadius: 16, offset: const Offset(0, 6))],
-          ),
-          child: Material(
-          color: color,
-          borderRadius: BorderRadius.circular(24),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(24),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-              child: Row(
-                children: [
-                  Icon(icon, color: iconColor, size: 30),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title,
-                            style: TextStyle(
-                                fontFamily: 'Tajawal',
-                                color: fg,
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 2),
-                        Text(subtitle, style: TextStyle(color: fg, fontSize: 13.5)),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_left, color: fg),
-                ],
-              ),
-            ),
-          ),
-        ),
-          ),
-        ),
-      );
-}
 
 /// What the reader read this month, with his monthly goal (shown in «صفحتي»).
 class ReaderStats extends StatefulWidget {
@@ -1021,56 +954,4 @@ class _LogoPicker extends StatelessWidget {
       ),
     );
   }
-}
-
-
-/// A small tidy card for a tool, two in a row.
-class _MiniCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-  const _MiniCard({required this.icon, required this.title, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => isCalm(context)
-      ? Pulse(
-          child: DecoratedBox(
-            decoration: calmCard(context, radius: 20),
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  child: Row(children: [
-                    SoftIcon(icon, softForIcon(icon), size: 34),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(title, style: const TextStyle(fontFamily: kUiFont, fontWeight: FontWeight.w700, fontSize: 14.5)),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-        )
-      : Pulse(child: Material(
-        color: kGold.withValues(alpha: .14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: kGold)),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            child: Row(children: [
-              Icon(icon, color: kGoldChip),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(title, style: const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.bold, fontSize: 15)),
-              ),
-            ]),
-          ),
-        ),
-      ));
 }

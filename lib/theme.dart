@@ -484,11 +484,16 @@ class SoftIcon extends StatelessWidget {
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(size * .3),
+          // The colour runs softly from light to deep, as in «تبيان القرآن».
           gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color.lerp(color, Colors.white, .12)!, color],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [Color.lerp(color, Colors.white, .26)!, color, Color.lerp(color, Colors.black, .10)!],
+            stops: const [0, .55, 1],
           ),
+          boxShadow: size >= 30
+              ? [BoxShadow(color: color.withValues(alpha: .22), blurRadius: size * .2, offset: Offset(0, size * .07))]
+              : null,
         ),
         child: Icon(icon, color: Colors.white, size: size * .55),
       );
