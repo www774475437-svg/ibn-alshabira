@@ -34,7 +34,15 @@ const ICON = { a: '🎧', p: '📝', s: '📝', k: '📘' };
 const EMOJI_RE = /(?!\u{1FAB6}|\u{1F33F})[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{25A0}-\u{25FF}\u{3030}\u{303D}\u{3297}\u{3299}\u{00A9}\u{00AE}\u{2122}\u{2139}\u{203C}\u{2049}\u{24C2}][\u{FE0F}\u{FE0E}\u{20E3}\u{200D}\u{1F3FB}-\u{1F3FF}]*/gu;
 const noEmoji = t => String(t).replace(/[0-9#*]\u{FE0F}?\u{20E3}/gu, '').replace(EMOJI_RE, '').replace(/\u{200D}/gu, '')
   .replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').replace(/ {2,}/g, ' ').trim();
+// صور ذوات الأرواح (وجوه وأشخاص وأيدٍ وحيوانات) لا تظهر حتى في الأزرار
+const LIVING_RE = /[\u{1F400}-\u{1F43F}\u{1F440}-\u{1F487}\u{1F48F}-\u{1F491}\u{1F4AA}\u{1F574}\u{1F575}\u{1F57A}\u{1F590}-\u{1F596}\u{1F600}-\u{1F64F}\u{1F6A3}\u{1F6B4}-\u{1F6B6}\u{1F6C0}\u{1F6CC}\u{1F90C}-\u{1F93E}\u{1F970}-\u{1F97A}\u{1F980}-\u{1F9AE}\u{1F9B0}-\u{1F9B9}\u{1F9BB}\u{1F9CC}-\u{1F9DF}\u{1FAC0}-\u{1FAC5}\u{1FAE0}-\u{1FAF8}\u{263A}\u{2639}\u{26F9}\u{270A}-\u{270D}\u{1F385}\u{1F3C2}-\u{1F3C4}\u{1F3C7}\u{1F3CA}-\u{1F3CC}][\u{FE0F}\u{1F3FB}-\u{1F3FF}]*(?:\u{200D}[\u{2000}-\u{3300}\u{1F000}-\u{1FAFF}]\u{FE0F}?)*/gu;
+const noLiving = t => String(t).replace(LIVING_RE, '').replace(/ {2,}/g, ' ').trim() || '•';
+function cleanKeys(m) {
+  if (!m || !Array.isArray(m.inline_keyboard)) return m;
+  return { ...m, inline_keyboard: m.inline_keyboard.map(r => r.map(b => ({ ...b, text: noLiving(b.text) }))) };
+}
 function clean(method, body) {
+  if (body && body.reply_markup) body = { ...body, reply_markup: cleanKeys(body.reply_markup) };
   if (body && (method === 'sendMessage' || method === 'editMessageText') && typeof body.text === 'string') body = { ...body, text: noEmoji(body.text) || '…' };
   if (body && typeof body.caption === 'string') body = { ...body, caption: noEmoji(body.caption) };
   return body;
@@ -519,17 +527,16 @@ const TOPICS = [
   ['🛡 الحزبية والإخوان', 'الحزبية الإخوان'], ['🧭 المنهج', 'المنهج السلفي'],
   ['💧 الطهارة', 'الطهارة الوضوء'], ['🕋 الصلاة', 'الصلاة'],
   ['🌙 الصيام', 'الصيام رمضان'], ['💰 الزكاة', 'الزكاة'],
-  ['🕋 الحج والعمرة', 'الحج العمرة'], ['🤝 المعاملات', 'البيع الربا المعاملات'],
-  ['💍 النكاح والطلاق', 'النكاح الزواج الطلاق'], ['👩 المرأة', 'المرأة الحجاب'],
+  ['🕋 الحج والعمرة', 'الحج العمرة'], ['⚖️ المعاملات', 'البيع الربا المعاملات'],
+  ['💍 النكاح والطلاق', 'النكاح الزواج الطلاق'], ['🏡 المرأة', 'المرأة الحجاب'],
   ['🌿 الأخلاق والآداب', 'الأخلاق الآداب'], ['💧 المواعظ والرقائق', 'موعظة القلب الموت'],
   ['📅 البدع والمحدثات', 'البدعة المحدثات'], ['📖 القرآن والتفسير', 'القرآن تفسير'],
 ];
-// الأزرار بالترتيب الذي يختاره المشرفون (انظر «ترتيب الأزرار» في الإدارة)
-const topicKeys = () => {
-  const ids = LAYOUT.ids || BASE_IDS();
+// الأزرار بالترتيب الذي يختاره المشرفون: القائمة الرئيسية، والباقي في «المزيد» (انظر «ترتيب الأزرار»)
+function pairRows(list) {
   const rows = [];
   let row = [];
-  for (const id of ids) {
+  for (const id of list) {
     const b = btnOf(id);
     if (!b) continue;
     if (id === 'ser' || b.text.length > 22) { if (row.length) { rows.push(row); row = []; } rows.push([b]); continue; }
@@ -537,7 +544,11 @@ const topicKeys = () => {
     if (row.length === 2) { rows.push(row); row = []; }
   }
   if (row.length) rows.push(row);
-  rows.push([{ text: '📂 المزيد', callback_data: 'x:more' }]);
+  return rows;
+}
+const topicKeys = () => {
+  const rows = pairRows(LAYOUT.main || DEFAULT_LAYOUT.main);
+  rows.push([{ text: '📂 المزيد من الأبواب والخدمات', callback_data: 'x:more' }]);
   return rows;
 };
 
@@ -841,28 +852,46 @@ async function welcomeText(env) {
 }
 
 // ---- ترتيب أزرار القائمة ----
-const BASE_IDS = () => [...TOPICS.map((_, i) => 't' + i), 'ser'];
-let LAYOUT = { ids: null, hidden: [], custom: [], at: 0 };
+const EXTRA = {
+  new: { text: '🆕 أحدث ما نُشر', callback_data: 'x:new' },
+  about: { text: 'ℹ️ عن الشيخ', callback_data: 'x:about' },
+  how: { text: '💡 كيف أبحث؟', callback_data: 'x:how' },
+  stats: { text: '📊 الإحصائيات', callback_data: 'x:st' },
+  app: { text: '📲 تطبيق ابن الشابرة', url: 'https://ibnalshabira.com' },
+  chan: { text: '📢 قناة الشيخ', url: 'https://t.me/qaidghsh' },
+  report: { text: '✉️ راسل الإدارة أو أبلغ عن خطأ', callback_data: 'x:rep' },
+};
+const BASE_IDS = () => [...TOPICS.map((_, i) => 't' + i), 'ser', ...Object.keys(EXTRA)];
+const DEFAULT_LAYOUT = {
+  main: ['ser', 't0', 't1', 't2', 't3', 't5', 't7', 'new'],
+  more: ['t4', 't6', 't8', 't9', 't10', 't11', 't12', 't13', 't14', 't15', 't16', 't17', 'about', 'how', 'stats', 'app', 'chan', 'report'],
+};
+let LAYOUT = { main: null, more: [], hidden: [], custom: [], at: 0 };
 async function loadLayout(env, force) {
-  if (!force && LAYOUT.ids && Date.now() - LAYOUT.at < 60000) return LAYOUT;
+  if (!force && LAYOUT.main && Date.now() - LAYOUT.at < 60000) return LAYOUT;
   const custom = (await env.DB.prepare('SELECT id,title,kind,body FROM cbtn ORDER BY id').all()).results;
   let v = {};
   try { v = JSON.parse(await getKV(env, 'layout') || '{}'); } catch (e) { v = {}; }
-  const valid = new Set([...BASE_IDS(), ...custom.map(c => 'c' + c.id)]);
+  const all = [...BASE_IDS(), ...custom.map(c => 'c' + c.id)];
+  const valid = new Set(all);
   const hidden = (v.hidden || []).filter(x => valid.has(x));
-  const ids = (Array.isArray(v.ids) ? v.ids : BASE_IDS()).filter(x => valid.has(x) && !hidden.includes(x));
-  for (const x of [...BASE_IDS(), ...custom.map(c => 'c' + c.id)]) if (!ids.includes(x) && !hidden.includes(x)) ids.push(x);
-  LAYOUT = { ids, hidden, custom, at: Date.now() };
+  const base = Array.isArray(v.main) ? v : DEFAULT_LAYOUT;
+  const main = base.main.filter(x => valid.has(x) && !hidden.includes(x));
+  const more = (base.more || []).filter(x => valid.has(x) && !hidden.includes(x) && !main.includes(x));
+  for (const x of all) if (!main.includes(x) && !more.includes(x) && !hidden.includes(x)) more.push(x);  // كل زر جديد يذهب إلى «المزيد»
+  LAYOUT = { main, more, hidden, custom, at: Date.now() };
   return LAYOUT;
 }
-const saveLayout = async (env, ids, hidden) => { await setKV(env, 'layout', JSON.stringify({ ids, hidden })); LAYOUT.at = 0; await loadLayout(env, true); };
+const saveLayout = async (env, L) => { await setKV(env, 'layout', JSON.stringify({ main: L.main, more: L.more, hidden: L.hidden })); LAYOUT.at = 0; await loadLayout(env, true); };
 function btnOf(id) {
   if (id === 'ser') return { text: '📂 الدروس والسلاسل والتزكيات', callback_data: 's|99' };
+  if (EXTRA[id]) return EXTRA[id];
   if (/^t\d+$/.test(id)) { const i = +id.slice(1); return TOPICS[i] ? { text: TOPICS[i][0], callback_data: `m|${i}` } : null; }
   const c = LAYOUT.custom.find(x => 'c' + x.id === id);
   if (!c) return null;
   return c.kind === 'url' ? { text: c.title, url: c.body } : { text: c.title, callback_data: 'x:cb:' + c.id };
 }
+const placeOf = id => LAYOUT.main.includes(id) ? 'الرئيسية' : LAYOUT.more.includes(id) ? 'المزيد' : 'مخفي';
 
 // ---- صورة البوت واسمه ووصفه ----
 async function setBotPhoto(env, fileId) {
@@ -890,16 +919,16 @@ async function setProfileText(env, chat, k, text) {
 function guideText(rl, invite, code) {
   code = code || '(الرمز)';
   const common =
-    '٢) تعليم البوت وتطويره 🧠\n' +
-    '• من «🧠 الأوامر» ← «➕ أمر جديد»، أو اكتب للبوت مباشرة كأنك تكلّم إنسانًا، مثل:\n' +
+    '٢) تعليم البوت وتطويره 📌\n' +
+    '• من «📌 الأوامر» ← «➕ أمر جديد»، أو اكتب للبوت مباشرة كأنك تكلّم إنسانًا، مثل:\n' +
     '  - «إذا سألك أحد عن درس الشيخ الأسبوعي فقل له: كل خميس بعد المغرب»\n' +
     '  - «اجعل أجوبتك أقصر وابدأ بالسلام»\n' +
     '• قبل أن ينفّذ البوت أي شيء يسرد لك ما فهمه ويسألك: هل تريد أن أنفّذ لك هذا؟ فتقول «نعم».\n' +
     '• يعمل البوت بالأمر فورًا، وتستطيع حذفه متى شئت.\n\n';
   const full =
     '٣) الأزرار والقائمة 🔀\n' +
-    '• «🔀 ترتيب الأزرار»: ⬆️⬇️ لتحريك الزر، و«إخفاء» و«إظهار»، و«➕ زر جديد» يظهر منه نص أو يفتح رابطًا، و«♻️ الترتيب الأصلي».\n' +
-    '• أو اكتب: «اجعل زر الصلاة في أول القائمة».\n\n' +
+    '• «ترتيب الأزرار»: ↑ و↓ لتحريك الزر، و«للمزيد» و«للرئيسية» لنقله بينهما، و«إخفاء» و«إظهار»، و«➕ زر جديد» يظهر منه نص أو يفتح رابطًا، و«♻️ الترتيب الأصلي».\n' +
+    '• أو اكتب: «اجعل زر الصلاة في أول القائمة»، «انقل زر الزكاة إلى المزيد».\n\n' +
     '٤) رسالة الترحيب ✏️: من اللوحة، أو اكتب: «غيّر رسالة الترحيب إلى: …».\n\n' +
     '٥) صورة البوت واسمه ووصفه 🖼: من «🖼 صورة البوت ووصفه» في اللوحة، أو اكتب: «غيّر صورة البوت» ثم أرسل الصورة، أو «غيّر وصف البوت إلى: …»، أو «غيّر النبذة إلى: …».\n\n';
   const bc =
@@ -912,7 +941,7 @@ function guideText(rl, invite, code) {
     '• من «📅 الدرس اليومي» في اللوحة: أضف مواعيد كثيرة بتوقيت مكة، ولكل موعد: سلسلة تُرسل بالترتيب درسًا درسًا (وينبّهك البوت إذا انتهت)، أو صوتيات متفرقة قديمة وجديدة بلا تكرار ولا انقطاع حتى تمرّ على كل صوتيات البوت ثم تبدأ دورة جديدة (والمواعيد كلها تشترك في هذا فلا يتكرر درس بينها). وفيها قائمة دروس محددة (افتح أي درس واضغط «📅 أضفه لقائمة الدرس اليومي»)، و«أرسل درسًا الآن»، و«📊 الإحصائيات».\n' +
     '• أو اكتب للبوت: «انشر في القنوات كل يوم درسًا الساعة التاسعة مساءً بتوقيت مكة من سلسلة …، وإذا انتهت نبّهني»، «أرسل دروسًا متفرقة الساعة الخامسة فجرًا يوميًا»، «أوقف موعد الخامسة»، «أعطني إحصائيات الدرس اليومي».\n\n';
   const fol =
-    '👥 المشرفون:\n' +
+    '📋 المشرفون:\n' +
     '• «➕ إضافة مشرف برقم حسابه».\n' +
     `• أو مشرف تابع لك: قل له أن يكتب للبوت «أريد أصير مشرف تابع»، ثم يدخل رمزك الخاص ${invite}، فيصير مشرفًا تابعًا لك، وترى ما يعمله في «📜 سجلّ تابعيك».\n` +
     '• «📝 طلبات الإشراف»: قبول أو رفض.\n\n';
@@ -922,7 +951,7 @@ function guideText(rl, invite, code) {
   if (rl === 'gen') return '📘 دليل المشرف العام\n\nأهلًا بك، صرت مشرفًا عامًا في «بحث دروس الشيخ ابن الشابرة»، وهذا كل ما تستطيعه:\n\n١) لوحتك: «📂 المزيد» ← «🎖 لوحة المشرف العام»، أو اكتب /panel\n\n' +
     common + full + bc + fol + limits +
     `الرموز (احفظها ولا تنشرها):\n• تأكيد الرسالة للجميع: ${code}\n• البحث العام: ${code}\n• رمز تابعيك: ${invite}`;
-  return '📘 دليل المطوّر\n\n١) خانتك: «📂 المزيد» ← «👨‍💻 خانة المطوّر»، أو اكتب /panel\n\n' + common + full + bc + fol +
+  return '📘 دليل المطوّر\n\n١) خانتك: «📂 المزيد» ← «🛠 خانة المطوّر»، أو اكتب /panel\n\n' + common + full + bc + fol +
     '📜 سجلّ المشرفين وأوامرهم: كل ما عمله المشرفون ومتى، ولك إزالة أي مشرف.\n\n' +
     `الرموز (احفظها):\n• المشرف العام («أريد أصير مشرف عام»): ${code}\n• طلب إشراف بموافقتك («أريد أصير مشرف»): ${code}\n• تأكيد الرسالة للجميع: ${code}\n• البحث العام: ${code}\n• رمز تابعيك: ${invite}`;
 }
@@ -946,7 +975,7 @@ async function statsText(env) {
   t0 = Date.now(); await env.DB.prepare('SELECT 1').first(); const dbMs = Date.now() - t0;
   const dests = (await env.DB.prepare('SELECT count(*) c FROM daily_dest').first()).c;
   return '📈 الإحصائيات\n\n' +
-    `👥 المستخدمون: ${AR(users)}\n🟢 نشطون آخر ٢٤ ساعة: ${AR(act)}\n🆕 جدد آخر ٢٤ ساعة: ${AR(nw)}\n✉️ رسائل اليوم: ${AR(msg)}\n\n` +
+    `📋 المستخدمون: ${AR(users)}\n🟢 نشطون آخر ٢٤ ساعة: ${AR(act)}\n🆕 جدد آخر ٢٤ ساعة: ${AR(nw)}\n✉️ رسائل اليوم: ${AR(msg)}\n\n` +
     `📚 المحتوى: ${AR(kn('a'))} صوتية، ${AR(kn('p') + kn('s'))} جواب ومقالة، ${AR(kn('k'))} كتاب\n📡 قنوات ومجموعات الدرس اليومي: ${AR(dests)}\n\n` +
     '⚡ السرعة:\n' +
     `• متوسط الرد اليوم: ${cnt ? AR((ms / cnt / 1000).toFixed(1)) + ' ثانية' : '—'}\n` +
@@ -1089,7 +1118,7 @@ async function dailyStatsText(env) {
   const cyc = (await env.DB.prepare('SELECT count(*) c FROM daily_sent').first()).c;
   const all = (await env.DB.prepare("SELECT count(*) c FROM item WHERE kind='a'").first()).c;
   return '📊 إحصائيات الدرس اليومي\n\n' +
-    `🔁 الدورة الحالية: أُرسل ${AR(cyc)} من ${AR(all)} صوتية بلا تكرار\n📡 القنوات والمجموعات المفعّلة: ${AR(dn)}\n📤 مرات الإرسال: ${AR(tot.c)}\n✉️ مجموع ما وصل: ${AR(tot.s)} رسالة\n👥 مجموع الأعضاء الذين وصلهم: ${AR(tot.r)}\n\n` +
+    `🔁 الدورة الحالية: أُرسل ${AR(cyc)} من ${AR(all)} صوتية بلا تكرار\n📡 القنوات والمجموعات المفعّلة: ${AR(dn)}\n📤 مرات الإرسال: ${AR(tot.c)}\n✉️ مجموع ما وصل: ${AR(tot.s)} رسالة\n📋 مجموع الأعضاء الذين وصلهم: ${AR(tot.r)}\n\n` +
     'آخر ما أُرسل:\n' + (rows.join('\n') || 'لا شيء بعد.') +
     '\n\n(تيليجرام لا يُطلع البوتات على عدد مشاهدات كل صوتية، فالمعروض عدد أعضاء القنوات والمجموعات التي وصلها الدرس)';
 }
@@ -1153,18 +1182,18 @@ async function runJobs(env) {
 }
 
 // ---- اللوحات ----
-const PANEL_TITLE = { dev: '👨‍💻 خانة المطوّر', gen: '🎖 لوحة المشرف العام', adm: '🛡 لوحة المشرف' };
+const PANEL_TITLE = { dev: '🛠 خانة المطوّر', gen: '🎖 لوحة المشرف العام', adm: '🛡 لوحة المشرف' };
 async function panel(env, chat, rl) {
   const reps = (await env.DB.prepare('SELECT count(*) c FROM reports WHERE done=0').first()).c;
   const reqs = (await env.DB.prepare('SELECT count(*) c FROM admin_req').first()).c;
   const rows = [
     [{ text: `🚩 البلاغات والرسائل (${AR(reps)})`, callback_data: 'x:op:rep' }, { text: '📈 الإحصائيات', callback_data: 'x:op:stats' }],
     [{ text: '📅 الدرس اليومي', callback_data: 'x:dl:home' }, { text: '📣 رسالة للجميع', callback_data: 'x:op:bc' }],
-    [{ text: '🧠 الأوامر', callback_data: 'x:op:rules' }, { text: '📘 دليل المشرف', callback_data: 'x:op:guide' }],
+    [{ text: '📌 الأوامر', callback_data: 'x:op:rules' }, { text: '📘 دليل المشرف', callback_data: 'x:op:guide' }],
   ];
   if (rl !== 'adm') {
     rows.push([{ text: '🔀 ترتيب الأزرار', callback_data: 'x:lo:home' }, { text: '✏️ رسالة الترحيب', callback_data: 'x:wl:show' }]);
-    rows.push([{ text: '🖼 صورة البوت ووصفه', callback_data: 'x:pf:home' }, { text: `👥 المشرفون${reqs && rl === 'dev' ? ` (${AR(reqs)} طلب)` : ''}`, callback_data: 'x:op:adm' }]);
+    rows.push([{ text: '🖼 صورة البوت ووصفه', callback_data: 'x:pf:home' }, { text: `📋 المشرفون${reqs && rl === 'dev' ? ` (${AR(reqs)} طلب)` : ''}`, callback_data: 'x:op:adm' }]);
     rows.push([{ text: rl === 'dev' ? '📜 سجلّ المشرفين' : '📜 سجلّ تابعيك', callback_data: rl === 'dev' ? 'x:op:log' : 'x:op:flog' }]);
   }
   rows.push([{ text: '📚 الأبواب', callback_data: 'm|99' }]);
@@ -1186,15 +1215,18 @@ async function dailyPanel(env) {
 }
 async function layoutPanel(env) {
   const L = await loadLayout(env, true);
-  const rows = L.ids.map((id, i) => [
-    { text: cut((btnOf(id) || {}).text || id, 26), callback_data: 'x:noop' },
-    { text: '⬆️', callback_data: `x:lo:u:${i}` }, { text: '⬇️', callback_data: `x:lo:d:${i}` },
-    { text: 'إخفاء', callback_data: `x:lo:h:${id}` }]);
+  const row = (id, where, i) => [
+    { text: cut((btnOf(id) || {}).text || id, 22), callback_data: 'x:noop' },
+    { text: '↑', callback_data: `x:lo:u:${where}:${i}` }, { text: '↓', callback_data: `x:lo:d:${where}:${i}` },
+    { text: where === 'm' ? 'للمزيد' : 'للرئيسية', callback_data: `x:lo:x:${id}` }, { text: 'إخفاء', callback_data: `x:lo:h:${id}` }];
+  const list = (arr, w) => arr.map((id, i) => [id, i]).filter(([id]) => btnOf(id)).map(([id, i]) => row(id, w, i));
+  const rows = [[{ text: '— القائمة الرئيسية —', callback_data: 'x:noop' }], ...list(L.main, 'm'),
+    [{ text: '— المزيد —', callback_data: 'x:noop' }], ...list(L.more, 'r')];
   for (const id of L.hidden) rows.push([{ text: 'مخفي: ' + cut((btnOf(id) || {}).text || id, 26), callback_data: 'x:noop' }, { text: 'إظهار', callback_data: `x:lo:s:${id}` }]);
   for (const c of L.custom) rows.push([{ text: '🗑 حذف زر ' + cut(c.title, 24), callback_data: `x:lo:del:${c.id}` }]);
   rows.push([{ text: '➕ زر جديد', callback_data: 'x:lo:new' }, { text: '♻️ الترتيب الأصلي', callback_data: 'x:lo:reset' }]);
   rows.push([{ text: '↩️ اللوحة', callback_data: 'x:op:home' }]);
-  return ['🔀 ترتيب أزرار القائمة الرئيسية (تظهر هكذا لكل الناس):', kb(rows)];
+  return ['ترتيب الأزرار (تظهر هكذا لكل الناس)\n\n↑ و↓ لتحريك الزر، و«للمزيد» لنقله إلى «المزيد»، و«للرئيسية» لنقله إلى القائمة الرئيسية، و«إخفاء» لإخفائه.', kb(rows)];
 }
 async function profilePanel(env) {
   const d = (await tgr(env, 'getMyDescription', {})).result?.description || '—';
@@ -1218,7 +1250,7 @@ async function addHist(env, chat, hist, q, a) {
 async function staffChat(env, chat, text, rl) {
   const hist = await getHist(env, chat);
   const L = await loadLayout(env);
-  const list = L.ids.map(id => `${id} | ${(btnOf(id) || {}).text}`).join('\n') + (L.hidden.length ? '\nمخفية: ' + L.hidden.map(id => `${id} | ${(btnOf(id) || {}).text}`).join('، ') : '');
+  const list = [...L.main, ...L.more, ...L.hidden].map(id => `${id} | ${(btnOf(id) || {}).text} | ${placeOf(id)}`).join('\n');
   const rules = (await env.DB.prepare('SELECT text FROM rules ORDER BY id DESC LIMIT 25').all()).results.map(r => '- ' + r.text).join('\n') || 'لا شيء';
   const gs = await groups(env);
   const sl = await slotsText(env);
@@ -1227,7 +1259,7 @@ async function staffChat(env, chat, text, rl) {
     '{"op":"rule","text":"تعليمة يتعلّمها البوت ويعمل بها"}\n' +
     (allowed ? '' :
       '{"op":"welcome","text":"نص رسالة الترحيب الجديدة كاملًا"}\n' +
-      '{"op":"move","id":"معرّف الزر","pos":"first أو last أو رقم من 1"}\n' +
+      '{"op":"move","id":"معرّف الزر","to":"main أو more","pos":"first أو last أو رقم من 1"}\n' +
       '{"op":"hide","id":"معرّف الزر"}\n{"op":"show","id":"معرّف الزر"}\n' +
       '{"op":"add_button","title":"اسم الزر","body":"نص يظهر عند ضغطه أو رابط https"}\n' +
       '{"op":"remove_button","id":"معرّف زر يبدأ بحرف c فقط"}\n' +
@@ -1244,7 +1276,7 @@ async function staffChat(env, chat, text, rl) {
     'تحاور الآن أحد مشرفي البوت (' + { dev: 'المطوّر نفسه', gen: 'مشرف عام', adm: 'مشرف' }[rl] + ') بالعربية، بأسلوب مساعد ذكاء اصطناعي متقدم: ' +
     'ذكي، ودود، تفهم قصده ولو كان عاميًا، وتتفاعل وتشرح وتقترح، وتتذكر ما سبق في المحادثة. لا تستعمل الإيموجي.\n\n' +
     'ما يستطيعه هذا المشرف في البوت:\n' + guideText(rl, '(رمزه الخاص)', staffCode(env)) + '\n\n' +
-    'الإعدادات الحالية:\n• أوامر البوت المتعلَّمة:\n' + rules + '\n• أزرار القائمة (المعرّف | الاسم):\n' + list +
+    'الإعدادات الحالية:\n• أوامر البوت المتعلَّمة:\n' + rules + '\n• الأزرار (المعرّف | الاسم | مكانه):\n' + list +
     '\n• السلاسل الموجودة: ' + gs.map(g => g[0]).join('، ').slice(0, 1500) +
     '\n• مواعيد الدرس اليومي (بتوقيت مكة):\n' + (sl.text || 'لا مواعيد') + '\n• ' + (await dailyStatsText(env)) + '\n• ' + (await statsText(env)) + '\n\n' +
     'العمليات التي تستطيع تنفيذها له:\n' + ops +
@@ -1278,8 +1310,10 @@ async function staffChat(env, chat, text, rl) {
   return false;
 }
 async function execOps(env, chat, opsList) {
-  const L = await loadLayout(env, true);
-  let ids = [...L.ids], hidden = [...L.hidden], lay = false;
+  const L0 = await loadLayout(env, true);
+  const L = { main: [...L0.main], more: [...L0.more], hidden: [...L0.hidden] };
+  const drop = id => { for (const k of ['main', 'more', 'hidden']) L[k] = L[k].filter(x => x !== id); };
+  let lay = false;
   const did = [];
   for (const o of opsList.slice(0, 10)) {
     if (o.op === 'rule' && o.text) {
@@ -1289,20 +1323,22 @@ async function execOps(env, chat, opsList) {
       await setKV(env, 'welcome', String(o.text).slice(0, 3500)); WEL.at = 0;
       await logIt(env, chat, 'عدّل رسالة الترحيب (بالمحادثة)', o.text); did.push('غيّرتُ رسالة الترحيب');
     } else if (o.op === 'move' && btnOf(o.id)) {
-      ids = ids.filter(x => x !== o.id); hidden = hidden.filter(x => x !== o.id);
-      const at = o.pos === 'first' ? 0 : o.pos === 'last' || !Number(o.pos) ? ids.length : Math.min(ids.length, Number(o.pos) - 1);
-      ids.splice(at, 0, o.id); lay = true;
-      await logIt(env, chat, 'نقل زرًا (بالمحادثة)', `${btnOf(o.id).text} → ${o.pos}`); did.push(`نقلتُ زر «${btnOf(o.id).text}»`);
+      drop(o.id);
+      const arr = o.to === 'more' ? L.more : L.main;
+      const at = o.pos === 'first' ? 0 : o.pos === 'last' || !Number(o.pos) ? arr.length : Math.min(arr.length, Number(o.pos) - 1);
+      arr.splice(at, 0, o.id); lay = true;
+      const where = o.to === 'more' ? '«المزيد»' : 'القائمة الرئيسية';
+      await logIt(env, chat, 'نقل زرًا (بالمحادثة)', `${btnOf(o.id).text} → ${where} (${o.pos})`); did.push(`نقلتُ زر «${btnOf(o.id).text}» إلى ${where}`);
     } else if (o.op === 'hide' && btnOf(o.id)) {
-      ids = ids.filter(x => x !== o.id); if (!hidden.includes(o.id)) hidden.push(o.id); lay = true;
+      drop(o.id); L.hidden.push(o.id); lay = true;
       await logIt(env, chat, 'أخفى زرًا (بالمحادثة)', btnOf(o.id).text); did.push(`أخفيتُ زر «${btnOf(o.id).text}»`);
     } else if (o.op === 'show' && btnOf(o.id)) {
-      hidden = hidden.filter(x => x !== o.id); if (!ids.includes(o.id)) ids.push(o.id); lay = true;
+      drop(o.id); L.more.push(o.id); lay = true;
       await logIt(env, chat, 'أظهر زرًا (بالمحادثة)', btnOf(o.id).text); did.push(`أظهرتُ زر «${btnOf(o.id).text}»`);
     } else if (o.op === 'add_button' && o.title && o.body) {
       const isUrl = /^https:\/\/\S+$/.test(String(o.body).trim());
       await env.DB.prepare('INSERT INTO cbtn(title,kind,body,by,at) VALUES(?,?,?,?,?)').bind(String(o.title).slice(0, 40), isUrl ? 'url' : 'text', String(o.body).trim().slice(0, 3500), chat, nowS()).run();
-      LAYOUT.at = 0; await logIt(env, chat, 'أضاف زرًا (بالمحادثة)', `${o.title}: ${o.body}`); did.push(`أضفتُ زر «${o.title}» في آخر القائمة`);
+      LAYOUT.at = 0; await logIt(env, chat, 'أضاف زرًا (بالمحادثة)', `${o.title}: ${o.body}`); did.push(`أضفتُ زر «${o.title}» في «المزيد»`);
     } else if (o.op === 'remove_button' && /^c\d+$/.test(o.id || '')) {
       await env.DB.prepare('DELETE FROM cbtn WHERE id=?').bind(Number(o.id.slice(1))).run();
       LAYOUT.at = 0; await logIt(env, chat, 'حذف زرًا (بالمحادثة)', o.id); did.push('حذفتُ الزر');
@@ -1334,10 +1370,10 @@ async function execOps(env, chat, opsList) {
       }
     }
   }
-  if (lay) await saveLayout(env, ids, hidden);
+  if (lay) await saveLayout(env, L);
   const rl = await role(env, chat);
   return say(env, chat, did.length ? 'تمّ:\n' + did.map(x => '• ' + x).join('\n') : 'لم أنفّذ شيئًا.',
-    rl === 'adm' ? null : [[{ text: '🔀 ترتيب الأزرار', callback_data: 'x:lo:home' }, { text: '🧠 الأوامر', callback_data: 'x:op:rules' }]]);
+    rl === 'adm' ? null : [[{ text: '🔀 ترتيب الأزرار', callback_data: 'x:lo:home' }, { text: '📌 الأوامر', callback_data: 'x:op:rules' }]]);
 }
 
 // ---- رسائل المشرفين والرموز (يرجع true إن عولجت هنا) ----
@@ -1441,7 +1477,7 @@ async function staffText(env, m) {
         if ((await env.DB.prepare('SELECT count(*) c FROM rules').first()).c >= 60) { await say(env, chat, 'وصلت الأوامر إلى ٦٠، احذف بعضها أولًا.'); return true; }
         await env.DB.prepare('INSERT INTO rules(text,by,at) VALUES(?,?,?)').bind(text.slice(0, 500), chat, nowS()).run();
         RULES.at = 0; await logIt(env, chat, 'أضاف أمرًا', text.slice(0, 500));
-        await say(env, chat, 'تعلّمه البوت، ويعمل به من الآن.', [[{ text: '🧠 الأوامر', callback_data: 'x:op:rules' }]]);
+        await say(env, chat, 'تعلّمه البوت، ويعمل به من الآن.', [[{ text: '📌 الأوامر', callback_data: 'x:op:rules' }]]);
         return true;
       }
       if (st === 'addch') {
@@ -1473,7 +1509,7 @@ async function staffText(env, m) {
         const title = st.slice(5), isUrl = /^https:\/\/\S+$/.test(text);
         await env.DB.prepare('INSERT INTO cbtn(title,kind,body,by,at) VALUES(?,?,?,?,?)').bind(title, isUrl ? 'url' : 'text', text.slice(0, 3500), chat, nowS()).run();
         LAYOUT.at = 0; await logIt(env, chat, 'أضاف زرًا', `${title}: ${text.slice(0, 200)}`);
-        await say(env, chat, `أُضيف الزر «${title}» في آخر القائمة.`, [[{ text: '🔀 ترتيب الأزرار', callback_data: 'x:lo:home' }]]); return true;
+        await say(env, chat, `أُضيف الزر «${title}» في «المزيد». تستطيع نقله من «ترتيب الأزرار».`, [[{ text: '🔀 ترتيب الأزرار', callback_data: 'x:lo:home' }]]); return true;
       }
       if (st.startsWith('pf:')) {
         await fin();
@@ -1539,10 +1575,25 @@ async function staffCallback(env, c) {
   }
   if (p[0] === 'more') {
     const rl = await role(env, chat);
-    const rows = [[{ text: '✉️ راسل الإدارة أو أبلغ عن خطأ', callback_data: 'x:rep' }]];
+    const rows = pairRows(LAYOUT.more);
     if (rl) rows.push([{ text: PANEL_TITLE[rl], callback_data: 'x:op:home' }, { text: '📘 دليل المشرف', callback_data: 'x:op:guide' }]);
-    rows.push([{ text: '📚 الأبواب', callback_data: 'm|99' }]);
-    return send('المزيد:', kb(rows));
+    rows.push([{ text: '↩️ القائمة الرئيسية', callback_data: 'm|99' }]);
+    return send('المزيد من الأبواب والخدمات:', kb(rows));
+  }
+  if (p[0] === 'about') return aboutSheikh(env, chat, 'من هو الشيخ قايد بن غانم الشابرة');
+  if (p[0] === 'how') return send('كيف تبحث؟\n\n• اكتب سؤالك كما تسأل الشيخ، مثل: ما حكم الاحتفال بالمولد؟ فيجمع لك البوت ما قاله الشيخ، وتحته الصوتيات والأجوبة.\n• أو اكتب كلمات قليلة، مثل: الرد على الصوفية.\n• أو اختر بابًا من الأزرار، أو «الدروس والسلاسل والتزكيات».\n• مع كل صوتية الدقيقة التي ورد فيها الكلام، فتختار: الصوتية، أو التفريغ، أو الاثنين.\n\nإن لم تجد شيئًا فجرّب لفظًا آخر أو كلمات أقل.', kb([[{ text: '↩️ القائمة الرئيسية', callback_data: 'm|99' }]]));
+  if (p[0] === 'new') {
+    const { results } = await env.DB.prepare("SELECT n, kind, title, dur FROM item WHERE kind IN ('a','p','s') ORDER BY n DESC LIMIT 12").all();
+    const rows = results.map(r => [{ text: `${ICON[r.kind]} ${cut(bare(r.title), 48)}`, callback_data: `o|${r.n}|-1` }]);
+    rows.push([{ text: '↩️ القائمة الرئيسية', callback_data: 'm|99' }]);
+    return send('أحدث ما نُشر من أجوبة الشيخ وصوتياته:', kb(rows));
+  }
+  if (p[0] === 'st') {
+    const items = (await env.DB.prepare('SELECT kind, count(*) c, coalesce(sum(dur),0) d FROM item GROUP BY kind').all()).results;
+    const kn = k => items.find(x => x.kind === k) || { c: 0, d: 0 };
+    const users = (await env.DB.prepare('SELECT count(*) c FROM users').first()).c;
+    const hours = Math.round(kn('a').d / 3600);
+    return send(`إحصائيات البوت\n\n• الصوتيات: ${AR(kn('a').c)} صوتية، نحو ${AR(hours)} ساعة\n• الأجوبة والمقالات: ${AR(kn('p').c + kn('s').c)}\n• الكتب: ${AR(kn('k').c)}\n• المستخدمون: ${AR(users)}`, kb([[{ text: '↩️ القائمة الرئيسية', callback_data: 'm|99' }]]));
   }
   if (p[0] === 'rep') { await setSt(env, chat, 'rep'); return send('اكتب رسالتك أو الخطأ الذي وجدته، وتصل إلى الإدارة:'); }
   const rl = await role(env, chat);
@@ -1581,7 +1632,7 @@ async function staffCallback(env, c) {
         const { results } = await env.DB.prepare('SELECT id, text FROM rules ORDER BY id').all();
         const rows = results.map(r => [{ text: '🗑 ' + cut(r.text, 40), callback_data: `x:rl:del:${r.id}` }]);
         rows.push([{ text: '➕ أمر جديد', callback_data: 'x:rl:add' }], [{ text: '↩️ اللوحة', callback_data: 'x:op:home' }]);
-        return edit(['🧠 الأوامر التي تعلّمها البوت (اضغط لحذف أمر):\n\n' + (results.map((r, i) => `${AR(i + 1)}. ${r.text}`).join('\n') || 'لا أوامر بعد.'), kb(rows)]);
+        return edit(['📌 الأوامر التي تعلّمها البوت (اضغط لحذف أمر):\n\n' + (results.map((r, i) => `${AR(i + 1)}. ${r.text}`).join('\n') || 'لا أوامر بعد.'), kb(rows)]);
       }
       if (!lead) return;
       if (what === 'adm') {
@@ -1595,7 +1646,7 @@ async function staffCallback(env, c) {
           for (const r of reqs) rows.push([{ text: `📝 ${r.name || r.id}: قبول`, callback_data: `x:ad:ok:${r.id}` }, { text: 'رفض', callback_data: `x:ad:no:${r.id}` }]);
         }
         rows.push([{ text: '➕ إضافة مشرف برقم حسابه', callback_data: 'x:ad:add' }], [{ text: '↩️ اللوحة', callback_data: 'x:op:home' }]);
-        return edit([`👥 المشرفون (🎖 مشرف عام، 🛡 مشرف)\n\nرمز تابعيك: ${await inviteCode(chat)}`, kb(rows)]);
+        return edit([`📋 المشرفون (🎖 مشرف عام، 🛡 مشرف)\n\nرمز تابعيك: ${await inviteCode(chat)}`, kb(rows)]);
       }
       if (what === 'log' || what === 'flog') {
         let q;
@@ -1614,7 +1665,7 @@ async function staffCallback(env, c) {
         const r = await env.DB.prepare('SELECT text FROM rules WHERE id=?').bind(Number(p[2])).first();
         await env.DB.prepare('DELETE FROM rules WHERE id=?').bind(Number(p[2])).run(); RULES.at = 0;
         await logIt(env, chat, 'حذف أمرًا', r && r.text);
-        return edit(['حُذف الأمر.', kb([[{ text: '🧠 الأوامر', callback_data: 'x:op:rules' }]])]);
+        return edit(['حُذف الأمر.', kb([[{ text: '📌 الأوامر', callback_data: 'x:op:rules' }]])]);
       }
       return;
     }
@@ -1638,12 +1689,12 @@ async function staffCallback(env, c) {
       if (p[1] === 'del') {
         await env.DB.batch([env.DB.prepare('DELETE FROM admins WHERE id=?').bind(id), env.DB.prepare('DELETE FROM adm_parent WHERE id=?').bind(id)]);
         await logIt(env, chat, 'أزال مشرفًا', `${await nameOf(env, id)} (${id})`);
-        return edit(['أُزيل المشرف.', kb([[{ text: '👥 المشرفون', callback_data: 'x:op:adm' }]])]);
+        return edit(['أُزيل المشرف.', kb([[{ text: '📋 المشرفون', callback_data: 'x:op:adm' }]])]);
       }
       if (p[1] === 'gdel' && rl === 'dev') {
         await env.DB.prepare('DELETE FROM gadmins WHERE id=?').bind(id).run();
         await logIt(env, chat, 'أزال مشرفًا عامًا', `${await nameOf(env, id)} (${id})`);
-        return edit(['أُزيل المشرف العام.', kb([[{ text: '👥 المشرفون', callback_data: 'x:op:adm' }]])]);
+        return edit(['أُزيل المشرف العام.', kb([[{ text: '📋 المشرفون', callback_data: 'x:op:adm' }]])]);
       }
       return;
     }
@@ -1663,13 +1714,19 @@ async function staffCallback(env, c) {
     }
     case 'lo': {
       if (!lead) return;
-      const L = await loadLayout(env, true);
-      let ids = [...L.ids], hidden = [...L.hidden];
+      const L0 = await loadLayout(env, true);
+      const L = { main: [...L0.main], more: [...L0.more], hidden: [...L0.hidden] };
+      const drop = id => { for (const k of ['main', 'more', 'hidden']) L[k] = L[k].filter(x => x !== id); };
       if (p[1] === 'u' || p[1] === 'd') {
-        const i = Number(p[2]), j = p[1] === 'u' ? i - 1 : i + 1;
-        if (j >= 0 && j < ids.length) { [ids[i], ids[j]] = [ids[j], ids[i]]; await saveLayout(env, ids, hidden); await logIt(env, chat, 'رتّب الأزرار', (btnOf(ids[j]) || {}).text); }
-      } else if (p[1] === 'h') { ids = ids.filter(x => x !== p[2]); if (!hidden.includes(p[2])) hidden.push(p[2]); await saveLayout(env, ids, hidden); await logIt(env, chat, 'أخفى زرًا', (btnOf(p[2]) || {}).text); }
-      else if (p[1] === 's') { hidden = hidden.filter(x => x !== p[2]); ids.push(p[2]); await saveLayout(env, ids, hidden); await logIt(env, chat, 'أظهر زرًا', (btnOf(p[2]) || {}).text); }
+        const arr = p[2] === 'm' ? L.main : L.more;
+        const i = Number(p[3]), j = p[1] === 'u' ? i - 1 : i + 1;
+        if (j >= 0 && j < arr.length) { [arr[i], arr[j]] = [arr[j], arr[i]]; await saveLayout(env, L); await logIt(env, chat, 'رتّب الأزرار', (btnOf(arr[j]) || {}).text); }
+      } else if (p[1] === 'x') {
+        const toMore = L.main.includes(p[2]);
+        drop(p[2]); (toMore ? L.more : L.main).push(p[2]); await saveLayout(env, L);
+        await logIt(env, chat, 'نقل زرًا', `${(btnOf(p[2]) || {}).text} → ${toMore ? 'المزيد' : 'الرئيسية'}`);
+      } else if (p[1] === 'h') { drop(p[2]); L.hidden.push(p[2]); await saveLayout(env, L); await logIt(env, chat, 'أخفى زرًا', (btnOf(p[2]) || {}).text); }
+      else if (p[1] === 's') { drop(p[2]); L.more.push(p[2]); await saveLayout(env, L); await logIt(env, chat, 'أظهر زرًا', (btnOf(p[2]) || {}).text); }
       else if (p[1] === 'reset') { await setKV(env, 'layout', null); LAYOUT.at = 0; await logIt(env, chat, 'أرجع ترتيب الأزرار الأصلي', ''); }
       else if (p[1] === 'del') { await env.DB.prepare('DELETE FROM cbtn WHERE id=?').bind(Number(p[2])).run(); LAYOUT.at = 0; await logIt(env, chat, 'حذف زرًا', p[2]); }
       else if (p[1] === 'new') { await setSt(env, chat, 'cbt1'); return send('اكتب اسم الزر الجديد (ويمكن أن تبدأه برمز):'); }
