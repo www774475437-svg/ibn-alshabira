@@ -30,7 +30,26 @@ const cut = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
 const bare = t => t.replace(/[\u064b-\u065f\u0670\u0640]/g, '');
 const ICON = { a: '🎧', p: '📝', s: '📝', k: '📘' };
 
+// لا إيموجي في نصوص الرسائل (وجوه أو نجوم أو قلوب أو علامات)، ويُسمح فقط بالريشة والورقة
+const EMOJI_RE = /(?!\u{1FAB6}|\u{1F33F})[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2300}-\u{23FF}\u{25A0}-\u{25FF}\u{3030}\u{303D}\u{3297}\u{3299}\u{00A9}\u{00AE}\u{2122}\u{2139}\u{203C}\u{2049}\u{24C2}][\u{FE0F}\u{FE0E}\u{20E3}\u{200D}\u{1F3FB}-\u{1F3FF}]*/gu;
+const noEmoji = t => String(t).replace(/[0-9#*]\u{FE0F}?\u{20E3}/gu, '').replace(EMOJI_RE, '').replace(/\u{200D}/gu, '')
+  .replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').replace(/ {2,}/g, ' ').trim();
+function clean(method, body) {
+  if (body && (method === 'sendMessage' || method === 'editMessageText') && typeof body.text === 'string') body = { ...body, text: noEmoji(body.text) || '…' };
+  if (body && typeof body.caption === 'string') body = { ...body, caption: noEmoji(body.caption) };
+  return body;
+}
+// مثل tg لكن يعيد جواب تيليجرام كاملًا (ok و description)
+async function tgr(env, method, body) {
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(clean(method, body || {})),
+    });
+    return await r.json();
+  } catch (e) { return { ok: false, description: String(e) }; }
+}
 async function tg(env, method, body) {
+  body = clean(method, body);
   const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   });
@@ -74,6 +93,12 @@ function textOf(r) {
 }
 
 async function llm(env, prompt, max = 700) {
+  const t0 = Date.now();
+  const t = await llm0(env, prompt, max);
+  if (t) { env.aiMs = (env.aiMs || 0) + (Date.now() - t0); env.aiN = (env.aiN || 0) + 1; }
+  return t;
+}
+async function llm0(env, prompt, max = 700) {
   env.aiDown = false;
   try {
     if (env.GEMINI_KEY) {
@@ -247,6 +272,8 @@ async function onText(env, chat, text, label) {
     const reply = smallTalk(text);
     if (reply) return say(env, chat, reply, topicKeys());
     if (ABOUT_RE.test(text.replace(/[ًٌٍَُِّْـ]/g, ''))) return aboutSheikh(env, chat, text);
+    const rr = await ruleReply(env, text);
+    if (rr) return say(env, chat, cut(rr, 4000), topicKeys());
   }
   if (norm(text).length < 2) return say(env, chat, 'اكتب ما تبحث عنه، مثل: حكم الأضحية، أو: الرد على الرافضة.');
   await tg(env, 'sendChatAction', { chat_id: chat, action: 'typing' });
@@ -299,6 +326,7 @@ async function open(env, chat, n, at) {
     ...(it.pieces ? [{ text: '📄 التفريغ', callback_data: `t|${n}` }] : [])]);
   if (it.pieces) keys.push([{ text: '🎧📄 الصوتية مع التفريغ', callback_data: `b|${n}` }]);
   if (it.pieces && at < 0) keys.push([{ text: '📖 قراءة التفريغ هنا', callback_data: `r|${n}|0` }]);
+  if (await role(env, chat)) keys.push([{ text: '📅 أضفه لقائمة الدرس اليومي', callback_data: `x:dl:qadd:${n}` }]);
   return say(env, chat, text, keys);
 }
 
@@ -377,6 +405,7 @@ async function read(env, chat, n, at) {
 }
 
 async function article(env, chat, it) {
+  if (await role(env, chat)) await say(env, chat, 'للمشرفين:', [[{ text: '📅 أضفه لقائمة الدرس اليومي', callback_data: `x:dl:qadd:${it.n}` }]]);
   const rows = (await env.DB.prepare(
     'SELECT raw FROM chunk WHERE item = ?1 AND at >= 0 ORDER BY id').bind(it.n).all()).results;
   const head = `📝 ${it.title}\n📂 ${it.sec}` + (it.date ? `\n🗓 ${it.date}` : '') + '\n\n';
@@ -460,6 +489,7 @@ async function gather(env, q, hits) {
     '- لا تنسب كلام الشيخ إلى النبي ﷺ، ولا تنسب إلى النبي ﷺ إلا حديثاً نقله الشيخ بلفظه.\n' +
     '- لا تقل «مقتبس من»؛ يكفي الرقم بين قوسين. ولا تكتب شروطاً أو تفصيلات لم يذكرها الشيخ.\n' +
     '- إن لم يتبيّن من المقاطع قول الشيخ في السؤال فاكتب: لا جواب.\n' +
+    (await rulesText(env)) +
     'السؤال: ' + q + '\nالمقاطع:\n' +
     top.map((h, i) => `[${i + 1}] ${h.title}${h.at >= 0 ? ' (الدقيقة ' + clock(h.at) + ')' : ''}: ${h.wide || h.text}`).join('\n\n'), 1400);
   const a = t.trim();
@@ -494,12 +524,20 @@ const TOPICS = [
   ['🌿 الأخلاق والآداب', 'الأخلاق الآداب'], ['💧 المواعظ والرقائق', 'موعظة القلب الموت'],
   ['📅 البدع والمحدثات', 'البدعة المحدثات'], ['📖 القرآن والتفسير', 'القرآن تفسير'],
 ];
+// الأزرار بالترتيب الذي يختاره المشرفون (انظر «ترتيب الأزرار» في الإدارة)
 const topicKeys = () => {
+  const ids = LAYOUT.ids || BASE_IDS();
   const rows = [];
-  for (let i = 0; i < TOPICS.length; i += 2) {
-    rows.push(TOPICS.slice(i, i + 2).map((t, k) => ({ text: t[0], callback_data: `m|${i + k}` })));
+  let row = [];
+  for (const id of ids) {
+    const b = btnOf(id);
+    if (!b) continue;
+    if (id === 'ser' || b.text.length > 22) { if (row.length) { rows.push(row); row = []; } rows.push([b]); continue; }
+    row.push(b);
+    if (row.length === 2) { rows.push(row); row = []; }
   }
-  rows.push([{ text: '📂 الدروس والسلاسل والتزكيات', callback_data: 's|99' }]);
+  if (row.length) rows.push(row);
+  rows.push([{ text: '📂 المزيد', callback_data: 'x:more' }]);
   return rows;
 };
 
@@ -539,6 +577,7 @@ async function groupPage(env, chat, i, page) {
   if (page + 1 < pages) nav.push({ text: 'التالي ◀', callback_data: `p|${i}|${page + 1}` });
   if (page > 0) nav.push({ text: '▶ السابق', callback_data: `p|${i}|${page - 1}` });
   if (nav.length) rows.push(nav);
+  if (await role(env, chat)) rows.push([{ text: '📅 أرسلها يوميًا للقنوات والمجموعات', callback_data: `x:dl:set:${i}` }]);
   rows.push([{ text: '📂 السلاسل', callback_data: 's|99' }, { text: '📚 الأبواب', callback_data: 'm|99' }]);
   return say(env, chat, `${g[0]}\n${ids.length} مادة` + (pages > 1 ? ` — صفحة ${page + 1} من ${pages}` : '') + '\nاضغط على ما تريد:', rows);
 }
@@ -569,7 +608,7 @@ async function answerFor(env, chat, q) {
 
 // ---- the general search (opened with a code) ---------------------------------
 // Only a scrambled form of the code is kept here, since the code is public.
-const OPEN_HASH = '27e45cc8ec6d206cb0ef2e5590764f83f64266aab58d4782c38c4434ef2dadb5';
+
 const OPEN_DAYS = 30;
 async function sha(t) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
@@ -648,7 +687,7 @@ async function openMode(env, chat, text) {
   const st = await getState(env, chat);
   if (!st) return false;
   if (st.mode === 'code') {
-    if (await sha(t) === OPEN_HASH) {
+    if (pinOk(env, t)) {
       await setState(env, chat, 'open');
       await say(env, chat, OPEN_HELLO);
     } else {
@@ -673,26 +712,1059 @@ async function openMode(env, chat, text) {
   return false;
 }
 
+// =====================================================================
+// الإدارة: المطوّر والمشرفون، اللوحات، الرموز، البلاغات، الرسالة للجميع،
+// تعليم البوت، ترتيب الأزرار، الترحيب، صورة البوت، الدرس اليومي، الإحصائيات
+// =====================================================================
+const DEV_IDS = [9141218428];
+const DEV_NAME = 'أبو عبد الرحمن الأثري';
+const AR = n => String(n).replace(/\d/g, c => '٠١٢٣٤٥٦٧٨٩'[c]);
+const kb = rows => ({ inline_keyboard: rows });
+const nowS = () => Math.floor(Date.now() / 1000);
+const ymNow = () => new Date(Date.now() + 3 * 3600000);
+const ymDate = () => ymNow().toISOString().slice(0, 10);
+const ymHour = () => ymNow().getUTCHours();
+const digits = t => String(t || '').replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
+// رمز الإدارة لا يُكتب في الكود (المستودع عام): يُحفظ في Cloudflare سرًّا باسم STAFF_CODE
+const staffCode = env => digits(env.STAFF_CODE || '').replace(/\s/g, '');
+const pinOk = (env, text) => !!staffCode(env) && digits(text).replace(/\s/g, '') === staffCode(env);
+const inviteCode = async id => String(parseInt((await sha('ibn-inv:' + id)).slice(0, 8), 16) % 900000 + 100000);
+
+const STAFF_SCHEMA = [
+  'CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT, username TEXT, first INTEGER, last INTEGER)',
+  'CREATE TABLE IF NOT EXISTS admins(id INTEGER PRIMARY KEY)',
+  'CREATE TABLE IF NOT EXISTS gadmins(id INTEGER PRIMARY KEY, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS adm_parent(id INTEGER PRIMARY KEY, parent INTEGER)',
+  'CREATE TABLE IF NOT EXISTS admin_req(id INTEGER PRIMARY KEY, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY AUTOINCREMENT, user INTEGER, name TEXT, text TEXT, at INTEGER, done INTEGER DEFAULT 0, by_name TEXT)',
+  'CREATE TABLE IF NOT EXISTS rules(id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT, by INTEGER, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY AUTOINCREMENT, who INTEGER, action TEXT, detail TEXT, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT)',
+  'CREATE TABLE IF NOT EXISTS sst(chat INTEGER PRIMARY KEY, s TEXT)',
+  'CREATE TABLE IF NOT EXISTS hist(id INTEGER PRIMARY KEY, h TEXT)',
+  'CREATE TABLE IF NOT EXISTS cbtn(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, kind TEXT, body TEXT, by INTEGER, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS hits(k TEXT PRIMARY KEY, n INTEGER)',
+  'CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY AUTOINCREMENT, admin INTEGER, mid INTEGER, last INTEGER DEFAULT 0, sent INTEGER DEFAULT 0, fail INTEGER DEFAULT 0, done INTEGER DEFAULT 0)',
+  'CREATE TABLE IF NOT EXISTS daily_dest(chat INTEGER PRIMARY KEY, title TEXT, by INTEGER)',
+  'CREATE TABLE IF NOT EXISTS daily_q(id INTEGER PRIMARY KEY AUTOINCREMENT, n INTEGER, by INTEGER)',
+  'CREATE TABLE IF NOT EXISTS daily_slot(id INTEGER PRIMARY KEY AUTOINCREMENT, hour INTEGER, mode TEXT, sname TEXT, pos INTEGER DEFAULT 0, by INTEGER, pick_date TEXT, pick_n INTEGER, cursor INTEGER, done_date TEXT)',
+  'CREATE TABLE IF NOT EXISTS daily_sent(n INTEGER PRIMARY KEY)',
+  'CREATE TABLE IF NOT EXISTS daily_log(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT, hour INTEGER, slot INTEGER, n INTEGER, sent INTEGER DEFAULT 0, reach INTEGER DEFAULT 0)',
+];
+let READY = false;
+async function ensure(env) {
+  if (READY) return;
+  await env.DB.batch(STAFF_SCHEMA.map(s => env.DB.prepare(s)));
+  READY = true;
+}
+// يتأكد مرة أن البوت يستقبل منشورات القنوات (لتفعيل الدرس اليومي فيها بـ /daily)
+let HOOKED = false;
+async function ensureHook(env) {
+  if (HOOKED) return;
+  HOOKED = true;
+  try {
+    const w = await tgr(env, 'getWebhookInfo', {});
+    const want = ['message', 'callback_query', 'channel_post', 'my_chat_member'];
+    const have = (w.result && w.result.allowed_updates) || [];
+    if (w.result && w.result.url && env.HOOK && want.some(x => !have.includes(x))) {
+      await tgr(env, 'setWebhook', { url: w.result.url, secret_token: env.HOOK, allowed_updates: want });
+    }
+  } catch (e) { console.log('hook', String(e)); }
+}
+
+const getKV = async (env, k) => (await env.DB.prepare('SELECT v FROM kv WHERE k=?').bind(k).first())?.v ?? null;
+const setKV = (env, k, v) => v === null
+  ? env.DB.prepare('DELETE FROM kv WHERE k=?').bind(k).run()
+  : env.DB.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind(k, String(v)).run();
+const getSt = async (env, chat) => (await env.DB.prepare('SELECT s FROM sst WHERE chat=?').bind(chat).first())?.s || null;
+const setSt = (env, chat, s) => s
+  ? env.DB.prepare('INSERT INTO sst(chat,s) VALUES(?,?) ON CONFLICT(chat) DO UPDATE SET s=excluded.s').bind(chat, s).run()
+  : env.DB.prepare('DELETE FROM sst WHERE chat=?').bind(chat).run();
+const bump = (env, k, n = 1) => env.DB.prepare('INSERT INTO hits(k,n) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET n=n+excluded.n').bind(k, n);
+
+async function role(env, id) {
+  id = Number(id);
+  if (DEV_IDS.includes(id)) return 'dev';
+  if (await env.DB.prepare('SELECT 1 FROM gadmins WHERE id=?').bind(id).first()) return 'gen';
+  if (await env.DB.prepare('SELECT 1 FROM admins WHERE id=?').bind(id).first()) return 'adm';
+  return null;
+}
+const isLead = async (env, id) => ['dev', 'gen'].includes(await role(env, id));
+async function staffIds(env) {
+  const ids = new Set(DEV_IDS);
+  for (const r of (await env.DB.prepare('SELECT id FROM admins UNION SELECT id FROM gadmins').all()).results) ids.add(Number(r.id));
+  return [...ids];
+}
+const logIt = (env, who, action, detail) => env.DB.prepare('INSERT INTO log(who,action,detail,at) VALUES(?,?,?,?)')
+  .bind(Number(who), action, String(detail || '').slice(0, 600), nowS()).run();
+async function nameOf(env, id) {
+  const r = await env.DB.prepare('SELECT name, username FROM users WHERE id=?').bind(Number(id)).first();
+  return r ? (r.name || 'بلا اسم') + (r.username ? ' @' + r.username : '') : String(id);
+}
+async function seen(env, m) {
+  const f = m.from || {};
+  const name = [f.first_name, f.last_name].filter(Boolean).join(' ').slice(0, 60);
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO users(id,name,username,first,last) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, username=excluded.username, last=excluded.last')
+      .bind(m.chat.id, name, f.username || null, nowS(), nowS()),
+    bump(env, `d:${ymDate()}:msg`),
+  ]);
+}
+
+// ---- تعليم البوت (أوامر يعمل بها) ----
+let RULES = { list: [], at: 0 };
+async function rulesList(env) {
+  if (Date.now() - RULES.at > 120000) {
+    RULES = { list: (await env.DB.prepare('SELECT text FROM rules ORDER BY id LIMIT 60').all()).results.map(r => r.text), at: Date.now() };
+  }
+  return RULES.list;
+}
+async function rulesText(env) {
+  const l = await rulesList(env);
+  return l.length ? 'تعليمات أضافها مشرفو البوت في الأسلوب والأجوبة (اتبعها ما لم تخالف ما سبق من الأمانة في نقل كلام الشيخ):\n' + l.map(t => '- ' + t).join('\n') + '\n\n' : '';
+}
+// إذا كان أحد الأوامر يطلب ردًّا معيّنًا على رسالة الشخص، يرد به البوت
+async function ruleReply(env, text) {
+  const l = await rulesList(env);
+  if (!l.length) return '';
+  const t = await llm(env, 'أنت بوت «بحث دروس الشيخ ابن الشابرة». هذه أوامر وضعها مشرفو البوت:\n' + l.map(x => '- ' + x).join('\n') +
+    '\n\nرسالة المستخدم: «' + text.slice(0, 500) + '»\n\nإن كان أحد هذه الأوامر يطلب صراحةً ردًّا معيّنًا على مثل هذه الرسالة فاكتب ذلك الرد فقط بالعربية. وإلا فاكتب: NONE', 400);
+  const a = (t || '').trim();
+  return !a || /NONE/i.test(a.slice(0, 12)) ? '' : a;
+}
+
+// ---- رسالة الترحيب ----
+let WEL = { t: null, at: 0 };
+async function welcomeText(env) {
+  if (Date.now() - WEL.at > 60000) WEL = { t: await getKV(env, 'welcome'), at: Date.now() };
+  return WEL.t || HELLO;
+}
+
+// ---- ترتيب أزرار القائمة ----
+const BASE_IDS = () => [...TOPICS.map((_, i) => 't' + i), 'ser'];
+let LAYOUT = { ids: null, hidden: [], custom: [], at: 0 };
+async function loadLayout(env, force) {
+  if (!force && LAYOUT.ids && Date.now() - LAYOUT.at < 60000) return LAYOUT;
+  const custom = (await env.DB.prepare('SELECT id,title,kind,body FROM cbtn ORDER BY id').all()).results;
+  let v = {};
+  try { v = JSON.parse(await getKV(env, 'layout') || '{}'); } catch (e) { v = {}; }
+  const valid = new Set([...BASE_IDS(), ...custom.map(c => 'c' + c.id)]);
+  const hidden = (v.hidden || []).filter(x => valid.has(x));
+  const ids = (Array.isArray(v.ids) ? v.ids : BASE_IDS()).filter(x => valid.has(x) && !hidden.includes(x));
+  for (const x of [...BASE_IDS(), ...custom.map(c => 'c' + c.id)]) if (!ids.includes(x) && !hidden.includes(x)) ids.push(x);
+  LAYOUT = { ids, hidden, custom, at: Date.now() };
+  return LAYOUT;
+}
+const saveLayout = async (env, ids, hidden) => { await setKV(env, 'layout', JSON.stringify({ ids, hidden })); LAYOUT.at = 0; await loadLayout(env, true); };
+function btnOf(id) {
+  if (id === 'ser') return { text: '📂 الدروس والسلاسل والتزكيات', callback_data: 's|99' };
+  if (/^t\d+$/.test(id)) { const i = +id.slice(1); return TOPICS[i] ? { text: TOPICS[i][0], callback_data: `m|${i}` } : null; }
+  const c = LAYOUT.custom.find(x => 'c' + x.id === id);
+  if (!c) return null;
+  return c.kind === 'url' ? { text: c.title, url: c.body } : { text: c.title, callback_data: 'x:cb:' + c.id };
+}
+
+// ---- صورة البوت واسمه ووصفه ----
+async function setBotPhoto(env, fileId) {
+  const f = await tgr(env, 'getFile', { file_id: fileId });
+  if (!f.ok) return f;
+  const img = await (await fetch(`https://api.telegram.org/file/bot${env.BOT_TOKEN}/${f.result.file_path}`)).arrayBuffer();
+  const fd = new FormData();
+  fd.append('photo', JSON.stringify({ type: 'static', photo: 'attach://pic' }));
+  fd.append('pic', new Blob([img], { type: 'image/jpeg' }), 'pic.jpg');
+  return (await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/setMyProfilePhoto`, { method: 'POST', body: fd })).json().catch(e => ({ ok: false, description: String(e) }));
+}
+const PROFILE = {
+  desc: { method: 'setMyDescription', field: 'description', max: 512, name: 'الوصف (يظهر لمن يفتح البوت أول مرة)' },
+  about: { method: 'setMyShortDescription', field: 'short_description', max: 120, name: 'النبذة (تظهر في صفحة البوت)' },
+  name: { method: 'setMyName', field: 'name', max: 64, name: 'اسم البوت' },
+};
+async function setProfileText(env, chat, k, text) {
+  const c = PROFILE[k];
+  const r = await tgr(env, c.method, { [c.field]: String(text).slice(0, c.max) });
+  if (r.ok) await logIt(env, chat, 'غيّر ' + c.name, text);
+  return r;
+}
+
+// ---- الدليل ----
+function guideText(rl, invite, code) {
+  code = code || '(الرمز)';
+  const common =
+    '٢) تعليم البوت وتطويره 🧠\n' +
+    '• من «🧠 الأوامر» ← «➕ أمر جديد»، أو اكتب للبوت مباشرة كأنك تكلّم إنسانًا، مثل:\n' +
+    '  - «إذا سألك أحد عن درس الشيخ الأسبوعي فقل له: كل خميس بعد المغرب»\n' +
+    '  - «اجعل أجوبتك أقصر وابدأ بالسلام»\n' +
+    '• قبل أن ينفّذ البوت أي شيء يسرد لك ما فهمه ويسألك: هل تريد أن أنفّذ لك هذا؟ فتقول «نعم».\n' +
+    '• يعمل البوت بالأمر فورًا، وتستطيع حذفه متى شئت.\n\n';
+  const full =
+    '٣) الأزرار والقائمة 🔀\n' +
+    '• «🔀 ترتيب الأزرار»: ⬆️⬇️ لتحريك الزر، و«إخفاء» و«إظهار»، و«➕ زر جديد» يظهر منه نص أو يفتح رابطًا، و«♻️ الترتيب الأصلي».\n' +
+    '• أو اكتب: «اجعل زر الصلاة في أول القائمة».\n\n' +
+    '٤) رسالة الترحيب ✏️: من اللوحة، أو اكتب: «غيّر رسالة الترحيب إلى: …».\n\n' +
+    '٥) صورة البوت واسمه ووصفه 🖼: من «🖼 صورة البوت ووصفه» في اللوحة، أو اكتب: «غيّر صورة البوت» ثم أرسل الصورة، أو «غيّر وصف البوت إلى: …»، أو «غيّر النبذة إلى: …».\n\n';
+  const bc =
+    `📣 رسالة لجميع المستخدمين: اضغط الزر، ثم أرسل رسالتك (نصًّا أو صورة أو صوتًا أو فيديو)، فتظهر معاينة، ثم أدخل رمز التأكيد ${code}. أو اكتب: «أرسل للجميع: …».\n\n` +
+    '🚩 البلاغات: تصلك رسائل الناس وبلاغاتهم، فاضغط «رد عليه» فيصله ردك داخل البوت، أو «تمّ».\n\n' +
+    `🔎 البحث العام: اكتب «البحث العام» ثم الرمز ${code}، فيجيب البوت عن أي سؤال خارج كلام الشيخ، وللخروج اكتب «خروج».\n\n` +
+    '📈 الإحصائيات وسرعة البوت: من اللوحة، أو اسأل البوت عنها.\n\n' +
+    '📅 الدرس اليومي للقنوات والمجموعات:\n' +
+    '• أضف البوت مشرفًا في أي قناة أو مجموعة، ثم اكتب فيها /daily، فيرسل إليها كل يوم (ولإيقافه /stopdaily). أو من اللوحة «➕ أضف قناة».\n' +
+    '• من «📅 الدرس اليومي» في اللوحة: أضف مواعيد كثيرة بتوقيت مكة، ولكل موعد: سلسلة تُرسل بالترتيب درسًا درسًا (وينبّهك البوت إذا انتهت)، أو صوتيات متفرقة قديمة وجديدة بلا تكرار ولا انقطاع حتى تمرّ على كل صوتيات البوت ثم تبدأ دورة جديدة (والمواعيد كلها تشترك في هذا فلا يتكرر درس بينها). وفيها قائمة دروس محددة (افتح أي درس واضغط «📅 أضفه لقائمة الدرس اليومي»)، و«أرسل درسًا الآن»، و«📊 الإحصائيات».\n' +
+    '• أو اكتب للبوت: «انشر في القنوات كل يوم درسًا الساعة التاسعة مساءً بتوقيت مكة من سلسلة …، وإذا انتهت نبّهني»، «أرسل دروسًا متفرقة الساعة الخامسة فجرًا يوميًا»، «أوقف موعد الخامسة»، «أعطني إحصائيات الدرس اليومي».\n\n';
+  const fol =
+    '👥 المشرفون:\n' +
+    '• «➕ إضافة مشرف برقم حسابه».\n' +
+    `• أو مشرف تابع لك: قل له أن يكتب للبوت «أريد أصير مشرف تابع»، ثم يدخل رمزك الخاص ${invite}، فيصير مشرفًا تابعًا لك، وترى ما يعمله في «📜 سجلّ تابعيك».\n` +
+    '• «📝 طلبات الإشراف»: قبول أو رفض.\n\n';
+  const limits = 'ما لا يمكن: إيقاف البوت، أو تغيير كوده ورموزه، أو حذف البيانات، أو إزالة المطوّر أو مشرف عام آخر. وكل ما يُعمل يُسجَّل عند المطوّر.\n\n';
+  if (rl === 'adm') return '📘 دليل المشرف\n\nأهلًا بك، صرت مشرفًا في «بحث دروس الشيخ ابن الشابرة».\n\n١) لوحتك: «📂 المزيد» ← «🛡 لوحة المشرف»، أو اكتب /panel\n\n' + common + bc +
+    `ملاحظة: كل ما تعمله يراه المشرف العام الذي أضافك والمطوّر.\n\nالرموز (احفظها ولا تنشرها):\n• تأكيد الرسالة للجميع: ${code}\n• البحث العام: ${code}`;
+  if (rl === 'gen') return '📘 دليل المشرف العام\n\nأهلًا بك، صرت مشرفًا عامًا في «بحث دروس الشيخ ابن الشابرة»، وهذا كل ما تستطيعه:\n\n١) لوحتك: «📂 المزيد» ← «🎖 لوحة المشرف العام»، أو اكتب /panel\n\n' +
+    common + full + bc + fol + limits +
+    `الرموز (احفظها ولا تنشرها):\n• تأكيد الرسالة للجميع: ${code}\n• البحث العام: ${code}\n• رمز تابعيك: ${invite}`;
+  return '📘 دليل المطوّر\n\n١) خانتك: «📂 المزيد» ← «👨‍💻 خانة المطوّر»، أو اكتب /panel\n\n' + common + full + bc + fol +
+    '📜 سجلّ المشرفين وأوامرهم: كل ما عمله المشرفون ومتى، ولك إزالة أي مشرف.\n\n' +
+    `الرموز (احفظها):\n• المشرف العام («أريد أصير مشرف عام»): ${code}\n• طلب إشراف بموافقتك («أريد أصير مشرف»): ${code}\n• تأكيد الرسالة للجميع: ${code}\n• البحث العام: ${code}\n• رمز تابعيك: ${invite}`;
+}
+async function sendGuide(env, chat) {
+  const rl = await role(env, chat);
+  if (!rl) return;
+  return say(env, chat, guideText(rl, await inviteCode(chat), staffCode(env)));
+}
+
+// ---- الإحصائيات وسرعة البوت ----
+async function statsText(env) {
+  const d = ymDate();
+  const g = async k => (await env.DB.prepare('SELECT n FROM hits WHERE k=?').bind(k).first())?.n || 0;
+  const users = (await env.DB.prepare('SELECT count(*) c FROM users').first()).c;
+  const act = (await env.DB.prepare('SELECT count(*) c FROM users WHERE last>=?').bind(nowS() - 86400).first()).c;
+  const nw = (await env.DB.prepare('SELECT count(*) c FROM users WHERE first>=?').bind(nowS() - 86400).first()).c;
+  const items = (await env.DB.prepare('SELECT kind, count(*) c FROM item GROUP BY kind').all()).results;
+  const kn = k => items.find(x => x.kind === k)?.c || 0;
+  const msg = await g(`d:${d}:msg`), ms = await g(`d:${d}:ms`), cnt = await g(`d:${d}:cnt`), aims = await g(`d:${d}:aims`), ain = await g(`d:${d}:ain`);
+  let t0 = Date.now(); const me = await tgr(env, 'getMe', {}); const tgMs = Date.now() - t0;
+  t0 = Date.now(); await env.DB.prepare('SELECT 1').first(); const dbMs = Date.now() - t0;
+  const dests = (await env.DB.prepare('SELECT count(*) c FROM daily_dest').first()).c;
+  return '📈 الإحصائيات\n\n' +
+    `👥 المستخدمون: ${AR(users)}\n🟢 نشطون آخر ٢٤ ساعة: ${AR(act)}\n🆕 جدد آخر ٢٤ ساعة: ${AR(nw)}\n✉️ رسائل اليوم: ${AR(msg)}\n\n` +
+    `📚 المحتوى: ${AR(kn('a'))} صوتية، ${AR(kn('p') + kn('s'))} جواب ومقالة، ${AR(kn('k'))} كتاب\n📡 قنوات ومجموعات الدرس اليومي: ${AR(dests)}\n\n` +
+    '⚡ السرعة:\n' +
+    `• متوسط الرد اليوم: ${cnt ? AR((ms / cnt / 1000).toFixed(1)) + ' ثانية' : '—'}\n` +
+    `• متوسط الذكاء الاصطناعي اليوم: ${ain ? AR((aims / ain / 1000).toFixed(1)) + ' ثانية' : '—'}\n` +
+    `• الاتصال بتيليجرام الآن (بنج): ${me.ok ? AR(tgMs) + ' جزء من الثانية' : 'متعذّر'}\n` +
+    `• قاعدة البيانات الآن: ${AR(dbMs)} جزء من الثانية`;
+}
+
+// ---- الدرس اليومي ----
+const hourName = h => {
+  h = Number(h);
+  if (h === 5) return '٥ فجرًا';
+  if (h === 0) return '١٢ ليلًا';
+  if (h < 5) return `${AR(h)} ليلًا`;
+  if (h < 12) return `${AR(h)} صباحًا`;
+  if (h === 12) return '١٢ ظهرًا';
+  if (h < 16) return `${AR(h - 12)} ظهرًا`;
+  if (h < 19) return `${AR(h - 12)} عصرًا`;
+  return `${AR(h - 12)} مساءً`;
+};
+function findSeries(gs, q) {
+  const qt = norm(q || '').split(' ').filter(w => w.length > 1);
+  if (!qt.length) return [];
+  return gs.map((g, i) => {
+    const n = norm(g[0]);
+    const s = qt.filter(w => n.includes(w)).length;
+    return { i, name: g[0], s, len: g[1].length };
+  }).filter(x => x.s > 0).sort((a, b) => b.s - a.s || b.len - a.len);
+}
+async function addSlot(env, by, hour, mode, sname) {
+  hour = Math.max(0, Math.min(23, Number(hour) || 0));
+  const done = hour <= ymHour() ? ymDate() : null;   // إن فات وقته اليوم يبدأ من الغد
+  await env.DB.prepare('INSERT INTO daily_slot(hour,mode,sname,pos,by,done_date) VALUES(?,?,?,0,?,?)').bind(hour, mode, sname || null, by, done).run();
+  await logIt(env, by, 'أضاف موعدًا للدرس اليومي', `${hour}:00 — ${mode === 'series' ? sname : 'دروس متفرقة'}`);
+}
+async function notifyEnd(env, slot) {
+  const ids = new Set([...DEV_IDS, ...(slot.by ? [Number(slot.by)] : [])]);
+  for (const id of ids) await say(env, id, `انتهت سلسلة «${slot.sname}» في الدرس اليومي (الساعة ${hourName(slot.hour)} بتوقيت مكة).\nأوقفتُ هذا الموعد، فاختر ما يُرسل بعدها من «📅 الدرس اليومي»، أو اكتب لي مثلًا: «أرسل دروسًا متفرقة الساعة ٩ مساءً».`);
+}
+// المتفرقة: صوتيات بلا تكرار حتى تمرّ على كل صوتيات البوت، ثم تبدأ دورة جديدة (مشتركة بين كل المواعيد)
+const RAND_SQL = "SELECT * FROM item WHERE kind='a' AND (a IS NOT NULL OR url IS NOT NULL) AND n NOT IN (SELECT n FROM daily_sent) ORDER BY random() LIMIT 1";
+async function randomItem(env) {
+  let it = await env.DB.prepare(RAND_SQL).first();
+  if (!it) {
+    const left = (await env.DB.prepare("SELECT count(*) c FROM item WHERE kind='a'").first()).c;
+    if (!left) return env.DB.prepare("SELECT * FROM item WHERE kind IN ('p','s') ORDER BY random() LIMIT 1").first();
+    await env.DB.prepare('DELETE FROM daily_sent').run();   // تمّت الدورة كاملة
+    for (const d of DEV_IDS) await say(env, d, 'تمّت دورة كاملة على كل صوتيات البوت في الدرس اليومي، وبدأت دورة جديدة.');
+    it = await env.DB.prepare(RAND_SQL).first();
+  }
+  return it;
+}
+const markSent = (env, n) => env.DB.prepare('INSERT OR IGNORE INTO daily_sent(n) VALUES(?)').bind(n).run();
+async function queueItem(env) {
+  const q = await env.DB.prepare('SELECT q.id, q.n FROM daily_q q JOIN item i ON i.n=q.n ORDER BY q.id LIMIT 1').first();
+  if (!q) return null;
+  await env.DB.prepare('DELETE FROM daily_q WHERE id=?').bind(q.id).run();
+  return q.n;
+}
+async function slotPick(env, slot, today) {
+  if (slot.pick_date === today && slot.pick_n) return slot.pick_n;
+  let n = await queueItem(env), pos = slot.pos || 0;
+  if (!n && slot.mode === 'series') {
+    const g = (await groups(env)).find(x => x[0] === slot.sname);
+    if (!g || pos >= g[1].length) {
+      await env.DB.prepare("UPDATE daily_slot SET mode='ended' WHERE id=?").bind(slot.id).run();
+      await notifyEnd(env, slot);
+      return null;
+    }
+    const it = await env.DB.prepare('SELECT n FROM item WHERE id=?').bind(g[1][pos]).first();
+    pos++;
+    if (it) n = it.n;
+  }
+  if (!n) n = (await randomItem(env))?.n;
+  await env.DB.prepare('UPDATE daily_slot SET pick_date=?, pick_n=?, pos=?, cursor=NULL WHERE id=?').bind(today, n || null, pos, slot.id).run();
+  if (n) { await env.DB.prepare('INSERT INTO daily_log(date,hour,slot,n) VALUES(?,?,?,?)').bind(today, slot.hour, slot.id, n).run(); await markSent(env, n); }
+  return n;
+}
+async function sendItemTo(env, chat, it) {
+  const head = 'درس اليوم\n\n';
+  if (it.kind === 'a') {
+    const from = await channel(env);
+    if (from && it.a) {
+      const r = await tgr(env, 'copyMessage', { chat_id: chat, from_chat_id: from, message_id: it.a, caption: cut(head + it.title + '\n' + (it.sec || ''), 1000) });
+      if (r.ok || /chat not found|kicked|not a member|rights|forbidden/i.test(r.description || '')) return r;
+    }
+    return tgr(env, 'sendAudio', { chat_id: chat, audio: it.url, caption: cut(head + it.title, 1000), title: cut(it.title, 120), performer: 'الشيخ قايد بن غانم الشابرة' });
+  }
+  const rows = (await env.DB.prepare('SELECT raw FROM chunk WHERE item=?1 AND at>=0 ORDER BY id').bind(it.n).all()).results;
+  return tgr(env, 'sendMessage', { chat_id: chat, text: cut(head + it.title + '\n\n' + rows.map(r => r.raw).join('\n\n'), 4000),
+    disable_web_page_preview: true, ...(it.url ? { reply_markup: kb([[{ text: 'في قناة الشيخ', url: it.url }]]) } : {}) });
+}
+const BATCH = 12;
+async function sendBatch(env, n, after, logId) {
+  const it = await getItem(env, n);
+  if (!it) return { n: 0, last: after, sent: 0 };
+  const { results } = await env.DB.prepare('SELECT chat FROM daily_dest WHERE (?1 IS NULL OR chat > ?1) ORDER BY chat LIMIT ?2').bind(after, BATCH).all();
+  let sent = 0, reach = 0, last = after;
+  for (const d of results) {
+    last = d.chat;
+    const r = await sendItemTo(env, d.chat, it);
+    if (!r.ok && (r.error_code === 403 || /chat not found|kicked|not a member|rights/i.test(r.description || ''))) {
+      await env.DB.prepare('DELETE FROM daily_dest WHERE chat=?').bind(d.chat).run();
+      continue;
+    }
+    if (r.ok) { sent++; reach += Number((await tgr(env, 'getChatMemberCount', { chat_id: d.chat })).result || 0); }
+  }
+  if (logId) await env.DB.prepare('UPDATE daily_log SET sent=sent+?, reach=reach+? WHERE id=?').bind(sent, reach, logId).run();
+  return { n: results.length, last, sent };
+}
+async function runDaily(env) {
+  const today = ymDate(), h = ymHour();
+  const slot = await env.DB.prepare("SELECT * FROM daily_slot WHERE mode<>'ended' AND hour<=? AND (done_date IS NULL OR done_date<>?) ORDER BY hour LIMIT 1").bind(h, today).first();
+  if (!slot) return;
+  const n = await slotPick(env, slot, today);
+  if (!n) return env.DB.prepare('UPDATE daily_slot SET done_date=? WHERE id=?').bind(today, slot.id).run();
+  const log = await env.DB.prepare('SELECT id FROM daily_log WHERE date=? AND slot=? ORDER BY id DESC LIMIT 1').bind(today, slot.id).first();
+  const b = await sendBatch(env, n, slot.cursor ?? null, log?.id);
+  await env.DB.prepare('UPDATE daily_slot SET cursor=?, done_date=? WHERE id=?').bind(b.last, b.n < BATCH ? today : null, slot.id).run();
+}
+async function sendNow(env, by) {
+  const n = (await queueItem(env)) || (await randomItem(env))?.n;
+  if (!n) return 0;
+  const log = await env.DB.prepare('INSERT INTO daily_log(date,hour,slot,n) VALUES(?,?,0,?) RETURNING id').bind(ymDate(), ymHour(), n).first();
+  await markSent(env, n);
+  let after = null, sent = 0;
+  for (let k = 0; k < 2; k++) {          // حتى ٢٤ قناة فورًا، والباقي في موعده
+    const b = await sendBatch(env, n, after, log.id);
+    sent += b.sent; after = b.last;
+    if (b.n < BATCH) break;
+  }
+  await logIt(env, by, 'أرسل درسًا الآن للقنوات والمجموعات', `${sent} قناة/مجموعة`);
+  return sent;
+}
+async function dailyStatsText(env) {
+  const tot = await env.DB.prepare('SELECT count(*) c, coalesce(sum(sent),0) s, coalesce(sum(reach),0) r FROM daily_log').first();
+  const dn = (await env.DB.prepare('SELECT count(*) c FROM daily_dest').first()).c;
+  const { results } = await env.DB.prepare('SELECT l.*, i.title FROM daily_log l LEFT JOIN item i ON i.n=l.n ORDER BY l.id DESC LIMIT 10').all();
+  const rows = results.map(r => `▪️ ${r.date} — ${hourName(r.hour)}: ${cut(bare(r.title || 'درس'), 45)}\n   وصل إلى ${AR(r.sent)} قناة/مجموعة، فيها ${AR(r.reach)} عضوًا`);
+  const cyc = (await env.DB.prepare('SELECT count(*) c FROM daily_sent').first()).c;
+  const all = (await env.DB.prepare("SELECT count(*) c FROM item WHERE kind='a'").first()).c;
+  return '📊 إحصائيات الدرس اليومي\n\n' +
+    `🔁 الدورة الحالية: أُرسل ${AR(cyc)} من ${AR(all)} صوتية بلا تكرار\n📡 القنوات والمجموعات المفعّلة: ${AR(dn)}\n📤 مرات الإرسال: ${AR(tot.c)}\n✉️ مجموع ما وصل: ${AR(tot.s)} رسالة\n👥 مجموع الأعضاء الذين وصلهم: ${AR(tot.r)}\n\n` +
+    'آخر ما أُرسل:\n' + (rows.join('\n') || 'لا شيء بعد.') +
+    '\n\n(تيليجرام لا يُطلع البوتات على عدد مشاهدات كل صوتية، فالمعروض عدد أعضاء القنوات والمجموعات التي وصلها الدرس)';
+}
+async function slotsText(env) {
+  const { results } = await env.DB.prepare('SELECT * FROM daily_slot ORDER BY hour').all();
+  return { list: results, text: results.map(r => `⏰ ${hourName(r.hour)} — ` + (r.mode === 'series' ? `📚 ${r.sname} (أُرسل منها ${AR(r.pos)})` : r.mode === 'ended' ? `⏹ انتهت سلسلة ${r.sname}` : '🎲 دروس متفرقة')).join('\n') };
+}
+async function registerDest(env, chat, title, by) {
+  await env.DB.prepare('INSERT INTO daily_dest(chat,title,by) VALUES(?,?,?) ON CONFLICT(chat) DO UPDATE SET title=excluded.title').bind(chat, title || '', by || null).run();
+  if (by) await logIt(env, by, 'فعّل الدرس اليومي في', title || String(chat));
+  const { results } = await env.DB.prepare("SELECT hour FROM daily_slot WHERE mode<>'ended' ORDER BY hour").all();
+  const times = results.length ? results.map(r => hourName(r.hour)).join(' و') : 'في الوقت الذي يحدده المشرف';
+  return tgr(env, 'sendMessage', { chat_id: chat, text: `فُعّل «الدرس اليومي» هنا بإذن الله: يُرسل درس من دروس الشيخ قايد بن غانم الشابرة حفظه الله كل يوم ${times} بتوقيت مكة.\nلإيقافه: /stopdaily` });
+}
+async function onGroupMessage(env, m) {
+  const t = (m.text || '').trim();
+  const isOn = /^\/daily(@\w+)?$/.test(t) || t === 'تفعيل الدرس اليومي';
+  const isOff = /^\/stopdaily(@\w+)?$/.test(t) || t === 'إيقاف الدرس اليومي';
+  if (!isOn && !isOff) return;
+  const by = m.from && m.from.id;
+  let ok = !!(await role(env, by));
+  if (!ok) { const mem = await tgr(env, 'getChatMember', { chat_id: m.chat.id, user_id: by }); ok = ['creator', 'administrator'].includes(mem.result && mem.result.status); }
+  if (!ok) return say(env, m.chat.id, 'هذا الأمر لمديري المجموعة فقط.');
+  if (isOn) return registerDest(env, m.chat.id, m.chat.title, by);
+  await env.DB.prepare('DELETE FROM daily_dest WHERE chat=?').bind(m.chat.id).run();
+  await logIt(env, by, 'أوقف الدرس اليومي في', m.chat.title || '');
+  return say(env, m.chat.id, 'أُوقف الدرس اليومي هنا.');
+}
+async function onChannelPost(env, p) {
+  const t = (p.text || '').trim();
+  if (/^\/daily(@\w+)?$/.test(t)) {
+    await tgr(env, 'deleteMessage', { chat_id: p.chat.id, message_id: p.message_id });
+    return registerDest(env, p.chat.id, p.chat.title, null);
+  }
+  if (/^\/stopdaily(@\w+)?$/.test(t)) {
+    await tgr(env, 'deleteMessage', { chat_id: p.chat.id, message_id: p.message_id });
+    await env.DB.prepare('DELETE FROM daily_dest WHERE chat=?').bind(p.chat.id).run();
+  }
+}
+const hourGrid = prefix => {
+  const rows = [];
+  for (let h = 0; h < 24; h += 4) rows.push([0, 1, 2, 3].map(k => ({ text: hourName(h + k), callback_data: `${prefix}:${h + k}` })));
+  return rows;
+};
+
+// ---- الرسالة للجميع (تُرسل على دفعات كل دقيقة) ----
+async function runJobs(env) {
+  const j = await env.DB.prepare('SELECT * FROM jobs WHERE done=0 ORDER BY id LIMIT 1').first();
+  if (!j) return false;
+  const { results } = await env.DB.prepare('SELECT id FROM users WHERE id > ? ORDER BY id LIMIT 30').bind(j.last).all();
+  let sent = 0, fail = 0, last = j.last;
+  for (const u of results) {
+    last = u.id;
+    const r = await tgr(env, 'copyMessage', { chat_id: u.id, from_chat_id: j.admin, message_id: j.mid });
+    if (r.ok) sent++; else fail++;
+  }
+  const done = results.length < 30 ? 1 : 0;
+  await env.DB.prepare('UPDATE jobs SET last=?, sent=sent+?, fail=fail+?, done=? WHERE id=?').bind(last, sent, fail, done, j.id).run();
+  if (done) await say(env, j.admin, `تمّ إرسال رسالتك للجميع: وصلت إلى ${AR(j.sent + sent)} مستخدم، وتعذّرت عند ${AR(j.fail + fail)} (حظروا البوت).`);
+  return results.length > 0;
+}
+
+// ---- اللوحات ----
+const PANEL_TITLE = { dev: '👨‍💻 خانة المطوّر', gen: '🎖 لوحة المشرف العام', adm: '🛡 لوحة المشرف' };
+async function panel(env, chat, rl) {
+  const reps = (await env.DB.prepare('SELECT count(*) c FROM reports WHERE done=0').first()).c;
+  const reqs = (await env.DB.prepare('SELECT count(*) c FROM admin_req').first()).c;
+  const rows = [
+    [{ text: `🚩 البلاغات والرسائل (${AR(reps)})`, callback_data: 'x:op:rep' }, { text: '📈 الإحصائيات', callback_data: 'x:op:stats' }],
+    [{ text: '📅 الدرس اليومي', callback_data: 'x:dl:home' }, { text: '📣 رسالة للجميع', callback_data: 'x:op:bc' }],
+    [{ text: '🧠 الأوامر', callback_data: 'x:op:rules' }, { text: '📘 دليل المشرف', callback_data: 'x:op:guide' }],
+  ];
+  if (rl !== 'adm') {
+    rows.push([{ text: '🔀 ترتيب الأزرار', callback_data: 'x:lo:home' }, { text: '✏️ رسالة الترحيب', callback_data: 'x:wl:show' }]);
+    rows.push([{ text: '🖼 صورة البوت ووصفه', callback_data: 'x:pf:home' }, { text: `👥 المشرفون${reqs && rl === 'dev' ? ` (${AR(reqs)} طلب)` : ''}`, callback_data: 'x:op:adm' }]);
+    rows.push([{ text: rl === 'dev' ? '📜 سجلّ المشرفين' : '📜 سجلّ تابعيك', callback_data: rl === 'dev' ? 'x:op:log' : 'x:op:flog' }]);
+  }
+  rows.push([{ text: '📚 الأبواب', callback_data: 'm|99' }]);
+  return [PANEL_TITLE[rl] + '\n\nاختر ما تريد، أو اكتب لي ما تريد كأنك تكلّم إنسانًا، فأفهمه وأسألك قبل أن أنفّذ.', kb(rows)];
+}
+async function dailyPanel(env) {
+  const n = (await env.DB.prepare('SELECT count(*) c FROM daily_dest').first()).c;
+  const qn = (await env.DB.prepare('SELECT count(*) c FROM daily_q').first()).c;
+  const sl = await slotsText(env);
+  const t = '📅 الدرس اليومي (بتوقيت مكة)\n\nيُرسل البوت في كل موعد درسًا إلى كل القنوات والمجموعات المفعّلة.\n\n' +
+    `📡 القنوات والمجموعات: ${AR(n)}\n🗒 دروس محددة في القائمة: ${AR(qn)} (تُرسل قبل غيرها)\n\nالمواعيد:\n` + (sl.text || 'لا مواعيد بعد، أضف موعدًا.') +
+    '\n\nلإضافة قناة أو مجموعة: أضف البوت مشرفًا فيها، ثم اكتب فيها /daily، أو اضغط «➕ أضف قناة».';
+  const rows = sl.list.map(r => [{ text: `🗑 حذف موعد ${hourName(r.hour)}`, callback_data: `x:dl:sdel:${r.id}` }]);
+  rows.push([{ text: '➕ موعد جديد', callback_data: 'x:dl:new' }, { text: '📊 الإحصائيات', callback_data: 'x:dl:st' }]);
+  rows.push([{ text: `📡 القنوات والمجموعات (${AR(n)})`, callback_data: 'x:dl:dest' }, { text: '➕ أضف قناة', callback_data: 'x:dl:addch' }]);
+  rows.push([{ text: `🗒 قائمة الدروس (${AR(qn)})`, callback_data: 'x:dl:q' }, { text: '📤 أرسل درسًا الآن', callback_data: 'x:dl:now' }]);
+  rows.push([{ text: '↩️ اللوحة', callback_data: 'x:op:home' }]);
+  return [t, kb(rows)];
+}
+async function layoutPanel(env) {
+  const L = await loadLayout(env, true);
+  const rows = L.ids.map((id, i) => [
+    { text: cut((btnOf(id) || {}).text || id, 26), callback_data: 'x:noop' },
+    { text: '⬆️', callback_data: `x:lo:u:${i}` }, { text: '⬇️', callback_data: `x:lo:d:${i}` },
+    { text: 'إخفاء', callback_data: `x:lo:h:${id}` }]);
+  for (const id of L.hidden) rows.push([{ text: 'مخفي: ' + cut((btnOf(id) || {}).text || id, 26), callback_data: 'x:noop' }, { text: 'إظهار', callback_data: `x:lo:s:${id}` }]);
+  for (const c of L.custom) rows.push([{ text: '🗑 حذف زر ' + cut(c.title, 24), callback_data: `x:lo:del:${c.id}` }]);
+  rows.push([{ text: '➕ زر جديد', callback_data: 'x:lo:new' }, { text: '♻️ الترتيب الأصلي', callback_data: 'x:lo:reset' }]);
+  rows.push([{ text: '↩️ اللوحة', callback_data: 'x:op:home' }]);
+  return ['🔀 ترتيب أزرار القائمة الرئيسية (تظهر هكذا لكل الناس):', kb(rows)];
+}
+async function profilePanel(env) {
+  const d = (await tgr(env, 'getMyDescription', {})).result?.description || '—';
+  const a = (await tgr(env, 'getMyShortDescription', {})).result?.short_description || '—';
+  const n = (await tgr(env, 'getMyName', {})).result?.name || '—';
+  return [`🖼 صورة البوت واسمه ووصفه\n\nالاسم: ${n}\nالنبذة: ${a}\nالوصف: ${d}`, kb([
+    [{ text: '🖼 تغيير الصورة', callback_data: 'x:pf:photo' }, { text: '✏️ الاسم', callback_data: 'x:pf:name' }],
+    [{ text: 'ℹ️ النبذة', callback_data: 'x:pf:about' }, { text: '📝 الوصف', callback_data: 'x:pf:desc' }],
+    [{ text: '↩️ اللوحة', callback_data: 'x:op:home' }]])];
+}
+
+// ---- محادثة المشرف مع البوت (كأنه ذكاء اصطناعي، ويسأل قبل التنفيذ) ----
+const ADM_OPS = ['rule', 'broadcast', 'daily_add', 'daily_stop', 'daily_now'];
+async function getHist(env, chat) {
+  try { return JSON.parse((await env.DB.prepare('SELECT h FROM hist WHERE id=?').bind(chat).first())?.h || '[]'); } catch (e) { return []; }
+}
+async function addHist(env, chat, hist, q, a) {
+  const h = [...hist, [q.slice(0, 400), String(a).slice(0, 600)]].slice(-6);
+  await env.DB.prepare('INSERT INTO hist(id,h) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET h=excluded.h').bind(chat, JSON.stringify(h)).run();
+}
+async function staffChat(env, chat, text, rl) {
+  const hist = await getHist(env, chat);
+  const L = await loadLayout(env);
+  const list = L.ids.map(id => `${id} | ${(btnOf(id) || {}).text}`).join('\n') + (L.hidden.length ? '\nمخفية: ' + L.hidden.map(id => `${id} | ${(btnOf(id) || {}).text}`).join('، ') : '');
+  const rules = (await env.DB.prepare('SELECT text FROM rules ORDER BY id DESC LIMIT 25').all()).results.map(r => '- ' + r.text).join('\n') || 'لا شيء';
+  const gs = await groups(env);
+  const sl = await slotsText(env);
+  const allowed = rl === 'adm' ? ADM_OPS : null;
+  const ops =
+    '{"op":"rule","text":"تعليمة يتعلّمها البوت ويعمل بها"}\n' +
+    (allowed ? '' :
+      '{"op":"welcome","text":"نص رسالة الترحيب الجديدة كاملًا"}\n' +
+      '{"op":"move","id":"معرّف الزر","pos":"first أو last أو رقم من 1"}\n' +
+      '{"op":"hide","id":"معرّف الزر"}\n{"op":"show","id":"معرّف الزر"}\n' +
+      '{"op":"add_button","title":"اسم الزر","body":"نص يظهر عند ضغطه أو رابط https"}\n' +
+      '{"op":"remove_button","id":"معرّف زر يبدأ بحرف c فقط"}\n' +
+      '{"op":"bot_photo"}  (تغيير صورة البوت أو خلفيته: سيطلب منه إرسال الصورة)\n' +
+      '{"op":"bot_description","text":"وصف البوت الذي يراه من يفتحه أول مرة"}\n' +
+      '{"op":"bot_about","text":"نبذة قصيرة تظهر في صفحة البوت"}\n' +
+      '{"op":"bot_name","text":"اسم البوت"}\n') +
+    '{"op":"broadcast","text":"نص الرسالة لجميع المستخدمين"}\n' +
+    '{"op":"daily_add","hour":21,"mode":"series أو random","query":"اسم السلسلة إن كانت series"}  (موعد يومي للقنوات والمجموعات؛ الساعة من 0 إلى 23 بتوقيت مكة، فالتاسعة مساءً 21 والخامسة فجرًا 5)\n' +
+    '{"op":"daily_stop","hour":21}  (إيقاف موعد تلك الساعة، أو بلا hour لإيقاف كل المواعيد)\n' +
+    '{"op":"daily_now"}  (أرسل درسًا الآن للقنوات والمجموعات)\n';
+  const prompt =
+    'أنت المساعد الذكي لإدارة بوت تيليجرام «بحث دروس الشيخ ابن الشابرة Ai» (أجوبة ودروس وصوتيات الشيخ قايد بن غانم الشابرة حفظه الله)، مطوّره ' + DEV_NAME + '. ' +
+    'تحاور الآن أحد مشرفي البوت (' + { dev: 'المطوّر نفسه', gen: 'مشرف عام', adm: 'مشرف' }[rl] + ') بالعربية، بأسلوب مساعد ذكاء اصطناعي متقدم: ' +
+    'ذكي، ودود، تفهم قصده ولو كان عاميًا، وتتفاعل وتشرح وتقترح، وتتذكر ما سبق في المحادثة. لا تستعمل الإيموجي.\n\n' +
+    'ما يستطيعه هذا المشرف في البوت:\n' + guideText(rl, '(رمزه الخاص)', staffCode(env)) + '\n\n' +
+    'الإعدادات الحالية:\n• أوامر البوت المتعلَّمة:\n' + rules + '\n• أزرار القائمة (المعرّف | الاسم):\n' + list +
+    '\n• السلاسل الموجودة: ' + gs.map(g => g[0]).join('، ').slice(0, 1500) +
+    '\n• مواعيد الدرس اليومي (بتوقيت مكة):\n' + (sl.text || 'لا مواعيد') + '\n• ' + (await dailyStatsText(env)) + '\n• ' + (await statsText(env)) + '\n\n' +
+    'العمليات التي تستطيع تنفيذها له:\n' + ops +
+    'لا توجد غيرها: لا إيقاف للبوت، ولا حذف للبيانات، ولا تغيير للرموز.\n\n' +
+    'التعليمات:\n' +
+    '- إن طلب تعديلًا أو تنفيذًا مما سبق، فأعد type=ops مع العمليات، و confirm: نص قصير مرتّب يسرد بوضوح ما فهمته وما ستفعله بالضبط (نقاطًا)، لأنك ستسأله قبل التنفيذ.\n' +
+    '- إن كان يسأل أو يتحدث أو يستشير أو يطلب إحصائيات أو يريد فهم شيء عن البوت أو غيره، فأجبه إجابة ذكية مفيدة: type=chat مع reply.\n' +
+    '- إن طلب شيئًا لا تستطيعه، فقل له ذلك بلطف، واقترح عليه أن يطلبه من المطوّر ' + DEV_NAME + '.\n' +
+    '- إن كان يبحث عن كلام الشيخ في مسألة أو يسأل سؤالًا شرعيًا أو يطلب درسًا، فأعد type=user.\n\n' +
+    'أعد JSON فقط بإحدى الصيغ:\n{"type":"chat","reply":"..."}\n{"type":"ops","ops":[...],"confirm":"..."}\n{"type":"user"}\n\n' +
+    (hist.length ? 'المحادثة السابقة:\n' + hist.map(([q, a]) => `المشرف: ${q}\nأنت: ${a}`).join('\n') + '\n\n' : '') +
+    'كلام المشرف: «' + text.slice(0, 2000) + '»';
+  const raw = await llm(env, prompt, 1500);
+  let d = null;
+  try { const m = raw.match(/\{[\s\S]*\}/); d = JSON.parse(m ? m[0] : raw); } catch (e) { d = null; }
+  if (!d || d.type === 'user') return false;
+  if (d.type === 'chat' && d.reply) {
+    await addHist(env, chat, hist, text, d.reply);
+    await say(env, chat, cut(String(d.reply), 4000));
+    return true;
+  }
+  if (d.type === 'ops' && Array.isArray(d.ops) && d.ops.length) {
+    const okOps = d.ops.filter(o => o && (!allowed || allowed.includes(o.op))).slice(0, 10);
+    if (!okOps.length) return false;
+    await setSt(env, chat, 'ops:' + JSON.stringify(okOps).slice(0, 3500));
+    await addHist(env, chat, hist, text, d.confirm || '');
+    await say(env, chat, 'فهمت أنك تريد:\n\n' + cut(String(d.confirm || okOps.map(o => '• ' + o.op).join('\n')), 3000) + '\n\nهل تريد أن أنفّذ لك هذا؟',
+      [[{ text: 'نعم، نفّذ', callback_data: 'x:ox:yes' }, { text: 'لا', callback_data: 'x:ox:no' }]]);
+    return true;
+  }
+  return false;
+}
+async function execOps(env, chat, opsList) {
+  const L = await loadLayout(env, true);
+  let ids = [...L.ids], hidden = [...L.hidden], lay = false;
+  const did = [];
+  for (const o of opsList.slice(0, 10)) {
+    if (o.op === 'rule' && o.text) {
+      await env.DB.prepare('INSERT INTO rules(text,by,at) VALUES(?,?,?)').bind(String(o.text).slice(0, 500), chat, nowS()).run();
+      RULES.at = 0; await logIt(env, chat, 'أضاف أمرًا (بالمحادثة)', o.text); did.push('تعلّمتُ: ' + cut(String(o.text), 80));
+    } else if (o.op === 'welcome' && o.text) {
+      await setKV(env, 'welcome', String(o.text).slice(0, 3500)); WEL.at = 0;
+      await logIt(env, chat, 'عدّل رسالة الترحيب (بالمحادثة)', o.text); did.push('غيّرتُ رسالة الترحيب');
+    } else if (o.op === 'move' && btnOf(o.id)) {
+      ids = ids.filter(x => x !== o.id); hidden = hidden.filter(x => x !== o.id);
+      const at = o.pos === 'first' ? 0 : o.pos === 'last' || !Number(o.pos) ? ids.length : Math.min(ids.length, Number(o.pos) - 1);
+      ids.splice(at, 0, o.id); lay = true;
+      await logIt(env, chat, 'نقل زرًا (بالمحادثة)', `${btnOf(o.id).text} → ${o.pos}`); did.push(`نقلتُ زر «${btnOf(o.id).text}»`);
+    } else if (o.op === 'hide' && btnOf(o.id)) {
+      ids = ids.filter(x => x !== o.id); if (!hidden.includes(o.id)) hidden.push(o.id); lay = true;
+      await logIt(env, chat, 'أخفى زرًا (بالمحادثة)', btnOf(o.id).text); did.push(`أخفيتُ زر «${btnOf(o.id).text}»`);
+    } else if (o.op === 'show' && btnOf(o.id)) {
+      hidden = hidden.filter(x => x !== o.id); if (!ids.includes(o.id)) ids.push(o.id); lay = true;
+      await logIt(env, chat, 'أظهر زرًا (بالمحادثة)', btnOf(o.id).text); did.push(`أظهرتُ زر «${btnOf(o.id).text}»`);
+    } else if (o.op === 'add_button' && o.title && o.body) {
+      const isUrl = /^https:\/\/\S+$/.test(String(o.body).trim());
+      await env.DB.prepare('INSERT INTO cbtn(title,kind,body,by,at) VALUES(?,?,?,?,?)').bind(String(o.title).slice(0, 40), isUrl ? 'url' : 'text', String(o.body).trim().slice(0, 3500), chat, nowS()).run();
+      LAYOUT.at = 0; await logIt(env, chat, 'أضاف زرًا (بالمحادثة)', `${o.title}: ${o.body}`); did.push(`أضفتُ زر «${o.title}» في آخر القائمة`);
+    } else if (o.op === 'remove_button' && /^c\d+$/.test(o.id || '')) {
+      await env.DB.prepare('DELETE FROM cbtn WHERE id=?').bind(Number(o.id.slice(1))).run();
+      LAYOUT.at = 0; await logIt(env, chat, 'حذف زرًا (بالمحادثة)', o.id); did.push('حذفتُ الزر');
+    } else if (o.op === 'bot_photo') {
+      await setSt(env, chat, 'botphoto'); did.push('أرسل لي الآن الصورة الجديدة للبوت، وأغيّرها فورًا');
+    } else if (['bot_description', 'bot_about', 'bot_name'].includes(o.op) && o.text) {
+      const k = { bot_description: 'desc', bot_about: 'about', bot_name: 'name' }[o.op];
+      const r = await setProfileText(env, chat, k, o.text);
+      did.push(r.ok ? `غيّرتُ ${PROFILE[k].name}` : `لم يتغيّر ${PROFILE[k].name}: ${r.description || ''}`);
+    } else if (o.op === 'daily_add' && o.hour !== undefined) {
+      if (o.mode === 'series') {
+        const f = findSeries(await groups(env), o.query || '')[0];
+        if (f) { await addSlot(env, chat, o.hour, 'series', f.name); did.push(`كل يوم ${hourName(o.hour)} بتوقيت مكة: «${f.name}» بالترتيب، وأنبّهك إذا انتهت`); }
+        else did.push(`لم أجد سلسلة باسم «${o.query}»`);
+      } else { await addSlot(env, chat, o.hour, 'random'); did.push(`كل يوم ${hourName(o.hour)} بتوقيت مكة: صوتيات متفرقة بلا تكرار ولا انقطاع حتى تمرّ على كل الصوتيات`); }
+    } else if (o.op === 'daily_stop') {
+      if (o.hour !== undefined && o.hour !== null) await env.DB.prepare('DELETE FROM daily_slot WHERE hour=?').bind(Number(o.hour)).run();
+      else await env.DB.prepare('DELETE FROM daily_slot').run();
+      await logIt(env, chat, 'أوقف موعد الدرس اليومي (بالمحادثة)', String(o.hour ?? 'الكل'));
+      did.push(o.hour !== undefined && o.hour !== null ? `أوقفتُ موعد ${hourName(o.hour)}` : 'أوقفتُ كل مواعيد الدرس اليومي');
+    } else if (o.op === 'daily_now') {
+      did.push(`أُرسل درس الآن إلى ${AR(await sendNow(env, chat))} قناة ومجموعة`);
+    } else if (o.op === 'broadcast' && o.text) {
+      const r = await tgr(env, 'sendMessage', { chat_id: chat, text: String(o.text).slice(0, 4000) });
+      if (r.ok) {
+        await setSt(env, chat, 'bcp:' + r.result.message_id);
+        await say(env, chat, 'هذه معاينة الرسالة للجميع.', [[{ text: 'أرسل للجميع', callback_data: 'x:bc:ok' }, { text: 'إلغاء', callback_data: 'x:bc:no' }]]);
+        did.push('جهّزتُ الرسالة للجميع، وتحتاج تأكيدك بالرمز');
+      }
+    }
+  }
+  if (lay) await saveLayout(env, ids, hidden);
+  const rl = await role(env, chat);
+  return say(env, chat, did.length ? 'تمّ:\n' + did.map(x => '• ' + x).join('\n') : 'لم أنفّذ شيئًا.',
+    rl === 'adm' ? null : [[{ text: '🔀 ترتيب الأزرار', callback_data: 'x:lo:home' }, { text: '🧠 الأوامر', callback_data: 'x:op:rules' }]]);
+}
+
+// ---- رسائل المشرفين والرموز (يرجع true إن عولجت هنا) ----
+const DEV_Q = /(من|مين|منو|ومن|وش|ايش)\s*(الذي|اللي|الي)?\s*(طورك|طوّرك|صنعك|برمجك|سواك|عملك|انشاك|أنشأك|صممك|مطورك|مطوّرك|مبرمجك)/;
+async function staffText(env, m) {
+  const chat = m.chat.id;
+  const text = (m.text || m.caption || '').trim();
+  const st = await getSt(env, chat);
+  // صورة البوت
+  if (st === 'botphoto' && m.photo && m.photo.length) {
+    await setSt(env, chat, null);
+    if (!(await isLead(env, chat))) return true;
+    const r = await setBotPhoto(env, m.photo[m.photo.length - 1].file_id);
+    if (r.ok) await logIt(env, chat, 'غيّر صورة البوت', '');
+    await say(env, chat, r.ok ? 'تغيّرت صورة البوت.' : 'لم تتغيّر الصورة: ' + (r.description || ''));
+    return true;
+  }
+  // الرسالة للجميع: أي نوع من الرسائل
+  if (st === 'bc' && !/^\//.test(text)) {
+    await setSt(env, chat, null);
+    if (!(await role(env, chat))) return true;
+    await setSt(env, chat, 'bcp:' + m.message_id);
+    await tgr(env, 'copyMessage', { chat_id: chat, from_chat_id: chat, message_id: m.message_id });
+    await say(env, chat, 'هذه معاينة الرسالة كما تصل للجميع.', [[{ text: 'أرسل للجميع', callback_data: 'x:bc:ok' }, { text: 'إلغاء', callback_data: 'x:bc:no' }]]);
+    return true;
+  }
+  if (!text) return false;
+  const bareT = bare(text);
+  if (DEV_Q.test(bareT) && text.length < 80) { await say(env, chat, `طوّرني ${DEV_NAME} 🌿`); return true; }
+  if (st && !/^\//.test(text)) {
+    const fin = () => setSt(env, chat, null);
+    if (st === 'rep') {
+      await fin();
+      const name = await nameOf(env, chat);
+      const r = await env.DB.prepare('INSERT INTO reports(user,name,text,at) VALUES(?,?,?,?) RETURNING id').bind(chat, name, text.slice(0, 3000), nowS()).first();
+      for (const id of await staffIds(env)) {
+        await say(env, id, `🚩 رسالة من ${name} (${chat}):\n\n${cut(text, 3500)}`, [[{ text: 'رد عليه', callback_data: `x:rv:${r.id}` }, { text: 'تمّ', callback_data: `x:rd:${r.id}` }]]);
+      }
+      await say(env, chat, 'وصلت رسالتك إلى الإدارة، جزاك الله خيرًا، وسيصلك الرد هنا إن شاء الله.');
+      return true;
+    }
+    if (st.startsWith('reply:')) {
+      await fin();
+      const r = await env.DB.prepare('SELECT * FROM reports WHERE id=?').bind(Number(st.slice(6))).first();
+      if (!r) return true;
+      const sent = await tgr(env, 'sendMessage', { chat_id: r.user, text: `رد الإدارة على رسالتك:\n\n${text}` });
+      await env.DB.prepare('UPDATE reports SET done=1, by_name=? WHERE id=?').bind(await nameOf(env, chat), r.id).run();
+      await logIt(env, chat, 'رد على رسالة', `رسالة ${r.id} من ${r.name}: ${text.slice(0, 300)}`);
+      await say(env, chat, sent.ok ? `أُرسل ردك إلى ${r.name}.` : 'تعذّر الإرسال، ربما حظر البوت.');
+      return true;
+    }
+    if (st.startsWith('bcpin:')) {
+      await fin();
+      if (!(await pinOk(env, text))) { await say(env, chat, 'الرمز غير صحيح، فلم تُرسل الرسالة لأحد.'); return true; }
+      await env.DB.prepare('INSERT INTO jobs(admin, mid) VALUES(?,?)').bind(chat, Number(st.slice(6))).run();
+      await logIt(env, chat, 'أرسل رسالة للجميع', 'رقم الرسالة ' + st.slice(6));
+      const n = (await env.DB.prepare('SELECT count(*) c FROM users').first()).c;
+      await say(env, chat, `جارٍ الإرسال إلى ${AR(n)} مستخدم… تصل إلى الجميع خلال دقائق، وتأتيك رسالة عند الانتهاء.`);
+      return true;
+    }
+    if (st === 'genpin' || st === 'admpin' || st === 'folpin') {
+      await fin();
+      const tries = `d:${ymDate()}:pin:${chat}`;
+      if (((await env.DB.prepare('SELECT n FROM hits WHERE k=?').bind(tries).first())?.n || 0) >= 5) { await say(env, chat, 'تجاوزت عدد المحاولات اليوم، حاول غدًا.'); return true; }
+      const wrong = async () => { await bump(env, tries).run(); await say(env, chat, 'الرمز غير صحيح.'); return true; };
+      const who = await nameOf(env, chat);
+      if (st === 'genpin') {
+        if (!(await pinOk(env, text))) return wrong();
+        await env.DB.prepare('INSERT OR IGNORE INTO gadmins(id,at) VALUES(?,?)').bind(chat, nowS()).run();
+        await logIt(env, chat, 'صار مشرفًا عامًا', who);
+        for (const d of DEV_IDS) await say(env, d, `صار ${who} (${chat}) مشرفًا عامًا بالرمز.\nتستطيع إزالته من «خانة المطوّر» ← المشرفون.`);
+        await say(env, chat, 'صرت مشرفًا عامًا. وهذا دليلك:');
+        await sendGuide(env, chat);
+        return true;
+      }
+      if (st === 'admpin') {
+        if (!(await pinOk(env, text))) return wrong();
+        await env.DB.prepare('INSERT OR IGNORE INTO admin_req(id,at) VALUES(?,?)').bind(chat, nowS()).run();
+        for (const d of DEV_IDS) await say(env, d, `📝 ${who} (${chat}) يطلب أن يكون مشرفًا.`, [[{ text: 'قبول', callback_data: `x:ad:ok:${chat}` }, { text: 'رفض', callback_data: `x:ad:no:${chat}` }]]);
+        await say(env, chat, 'وصل طلبك إلى المطوّر، وتصلك رسالة عند الموافقة إن شاء الله.');
+        return true;
+      }
+      const code = digits(text).replace(/\D/g, '');
+      const leaders = [...DEV_IDS, ...(await env.DB.prepare('SELECT id FROM gadmins').all()).results.map(r => Number(r.id))];
+      let parent = null;
+      for (const g of leaders) if (await inviteCode(g) === code) { parent = g; break; }
+      if (!parent) return wrong();
+      await env.DB.batch([env.DB.prepare('INSERT OR IGNORE INTO admins(id) VALUES(?)').bind(chat),
+        env.DB.prepare('INSERT INTO adm_parent(id,parent) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET parent=excluded.parent').bind(chat, parent)]);
+      const pname = await nameOf(env, parent);
+      await logIt(env, chat, 'صار مشرفًا تابعًا', `لـ ${pname}`);
+      await say(env, parent, `انضم ${who} مشرفًا تابعًا لك.\nترى ما يعمله في «📜 سجلّ تابعيك».`);
+      await say(env, chat, `صرت مشرفًا تابعًا لـ ${pname}. وهذا دليلك:`);
+      await sendGuide(env, chat);
+      return true;
+    }
+    const rl = await role(env, chat);
+    if (rl) {
+      if (st === 'rule') {
+        await fin();
+        if ((await env.DB.prepare('SELECT count(*) c FROM rules').first()).c >= 60) { await say(env, chat, 'وصلت الأوامر إلى ٦٠، احذف بعضها أولًا.'); return true; }
+        await env.DB.prepare('INSERT INTO rules(text,by,at) VALUES(?,?,?)').bind(text.slice(0, 500), chat, nowS()).run();
+        RULES.at = 0; await logIt(env, chat, 'أضاف أمرًا', text.slice(0, 500));
+        await say(env, chat, 'تعلّمه البوت، ويعمل به من الآن.', [[{ text: '🧠 الأوامر', callback_data: 'x:op:rules' }]]);
+        return true;
+      }
+      if (st === 'addch') {
+        await fin();
+        const ref = m.forward_from_chat ? m.forward_from_chat.id : (text.match(/(?:t\.me\/|@)([A-Za-z0-9_]{4,})/) || [])[1];
+        if (!ref) { await say(env, chat, 'لم أفهم القناة. أرسل معرّفها مثل @qaidghsh أو أعد توجيه منشور منها.'); return true; }
+        const c = await tgr(env, 'getChat', { chat_id: typeof ref === 'number' ? ref : '@' + ref });
+        if (!c.ok) { await say(env, chat, 'لم أجد القناة، أو البوت ليس فيها. أضف البوت مشرفًا فيها أولًا.'); return true; }
+        const me = await tgr(env, 'getMe', {});
+        const mem = await tgr(env, 'getChatMember', { chat_id: c.result.id, user_id: me.result.id });
+        if (!['administrator', 'creator'].includes(mem.result && mem.result.status)) { await say(env, chat, `البوت ليس مشرفًا في «${c.result.title}». أضفه مشرفًا مع صلاحية النشر، ثم أعد المحاولة.`); return true; }
+        await registerDest(env, c.result.id, c.result.title, chat);
+        await say(env, chat, `فُعّل الدرس اليومي في «${c.result.title}».`, [[{ text: '↩️ الدرس اليومي', callback_data: 'x:dl:home' }]]);
+        return true;
+      }
+    }
+    if (rl === 'dev' || rl === 'gen') {
+      if (st === 'welcome') {
+        await fin(); await setKV(env, 'welcome', text.slice(0, 3500)); WEL.at = 0;
+        await logIt(env, chat, 'عدّل رسالة الترحيب', text.slice(0, 500));
+        await say(env, chat, 'تغيّرت رسالة الترحيب. اضغط /start لتراها.'); return true;
+      }
+      if (st === 'cbt1') {
+        await setSt(env, chat, 'cbt2:' + text.slice(0, 40));
+        await say(env, chat, 'الآن اكتب ما يظهر عند الضغط عليه: نصًّا، أو رابطًا يبدأ بـ https://'); return true;
+      }
+      if (st.startsWith('cbt2:')) {
+        await fin();
+        const title = st.slice(5), isUrl = /^https:\/\/\S+$/.test(text);
+        await env.DB.prepare('INSERT INTO cbtn(title,kind,body,by,at) VALUES(?,?,?,?,?)').bind(title, isUrl ? 'url' : 'text', text.slice(0, 3500), chat, nowS()).run();
+        LAYOUT.at = 0; await logIt(env, chat, 'أضاف زرًا', `${title}: ${text.slice(0, 200)}`);
+        await say(env, chat, `أُضيف الزر «${title}» في آخر القائمة.`, [[{ text: '🔀 ترتيب الأزرار', callback_data: 'x:lo:home' }]]); return true;
+      }
+      if (st.startsWith('pf:')) {
+        await fin();
+        const r = await setProfileText(env, chat, st.slice(3), text);
+        await say(env, chat, r.ok ? 'تمّ التغيير.' : 'لم يتغيّر: ' + (r.description || '')); return true;
+      }
+      if (st === 'addadm') {
+        await fin();
+        const id = Number(digits(text).replace(/\D/g, ''));
+        if (!id) { await say(env, chat, 'هذا ليس رقم حساب.'); return true; }
+        await env.DB.batch([env.DB.prepare('INSERT OR IGNORE INTO admins(id) VALUES(?)').bind(id),
+          env.DB.prepare('INSERT INTO adm_parent(id,parent) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET parent=excluded.parent').bind(id, chat)]);
+        await logIt(env, chat, 'أضاف مشرفًا', `${await nameOf(env, id)} (${id})`);
+        await tgr(env, 'sendMessage', { chat_id: id, text: 'صرت مشرفًا في «بحث دروس الشيخ ابن الشابرة». اكتب /guide لترى دليلك، و/panel للوحتك.' });
+        await say(env, chat, 'أُضيف المشرف.'); return true;
+      }
+    }
+    if (st.startsWith('ops:') && /^(نعم|ايوه|أيوه|اي|أي|تمام|نفذ|نفّذ|موافق|اوكي|ok)(\s|$|[.!،,])/i.test(text)) {
+      await fin();
+      try { await execOps(env, chat, JSON.parse(st.slice(4))); } catch (e) { await say(env, chat, 'تعذّر التنفيذ، أعد طلبك.'); }
+      return true;
+    }
+    if (st.startsWith('ops:') || st.startsWith('bcp:')) await fin();
+  }
+  // طلبات الإشراف بالكتابة
+  const nt = norm(text);
+  if (text.length < 60 && /(?:^| )(?:اصبح|اصبع|اكون|اصير|صير|اريد|ابغي|ابي) ?(?:ال)?مشرف (?:ال)?عام(?: |$)/.test(nt)) {
+    if (await isLead(env, chat)) { await say(env, chat, 'أنت مشرف عام بالفعل. اكتب /guide لترى دليلك.'); return true; }
+    await setSt(env, chat, 'genpin'); await say(env, chat, 'أدخل رمز المشرف العام:'); return true;
+  }
+  if (text.length < 60 && /(?:^| )(?:اصبح|اصبع|اكون|اصير|صير|اريد|ابغي|ابي) ?(?:ال)?مشرف (?:ال)?تابع(?: |$)/.test(nt)) {
+    if (await role(env, chat)) { await say(env, chat, 'أنت مشرف بالفعل. اكتب /guide لترى دليلك.'); return true; }
+    await setSt(env, chat, 'folpin'); await say(env, chat, 'أدخل الرمز الذي أعطاك إياه المشرف العام:'); return true;
+  }
+  if (text.length < 50 && /(?:^| )(?:اصبح|اصبع|اكون|اصير|صير|اريد|ابغي|ابي) ?(?:ال)?مشرف$/.test(nt)) {
+    if (await role(env, chat)) { await say(env, chat, 'أنت مشرف بالفعل. اكتب /guide لترى دليلك.'); return true; }
+    await setSt(env, chat, 'admpin'); await say(env, chat, 'أدخل رمز طلب الإشراف:'); return true;
+  }
+  if (/^\/guide/.test(text) || /^دليل المشرف$/.test(text)) { await sendGuide(env, chat); return true; }
+  if (/^\/panel/.test(text) || /^(لوحة المشرف|خانة المطور|خانة المطوّر)$/.test(text)) {
+    const rl = await role(env, chat);
+    if (!rl) return false;
+    const [t, k] = await panel(env, chat, rl);
+    await tg(env, 'sendMessage', { chat_id: chat, text: t, reply_markup: k });
+    return true;
+  }
+  return false;
+}
+
+// ---- أزرار الإدارة (تبدأ بـ x:) ----
+async function staffCallback(env, c) {
+  const chat = c.message.chat.id, mid = c.message.message_id;
+  const p = String(c.data).split(':').slice(1);
+  const edit = async ([t, k]) => {
+    const r = await tgr(env, 'editMessageText', { chat_id: chat, message_id: mid, text: t, reply_markup: k || undefined, disable_web_page_preview: true });
+    if (!r.ok && !/not modified/.test(r.description || '')) await tg(env, 'sendMessage', { chat_id: chat, text: t, reply_markup: k || undefined });
+  };
+  const send = (t, k) => tg(env, 'sendMessage', { chat_id: chat, text: t, reply_markup: k || undefined, disable_web_page_preview: true });
+  if (p[0] === 'noop') return;
+  if (p[0] === 'cb') {                       // زر أضافه المشرف
+    const b = await env.DB.prepare('SELECT * FROM cbtn WHERE id=?').bind(Number(p[1])).first();
+    return b && send(b.body);
+  }
+  if (p[0] === 'more') {
+    const rl = await role(env, chat);
+    const rows = [[{ text: '✉️ راسل الإدارة أو أبلغ عن خطأ', callback_data: 'x:rep' }]];
+    if (rl) rows.push([{ text: PANEL_TITLE[rl], callback_data: 'x:op:home' }, { text: '📘 دليل المشرف', callback_data: 'x:op:guide' }]);
+    rows.push([{ text: '📚 الأبواب', callback_data: 'm|99' }]);
+    return send('المزيد:', kb(rows));
+  }
+  if (p[0] === 'rep') { await setSt(env, chat, 'rep'); return send('اكتب رسالتك أو الخطأ الذي وجدته، وتصل إلى الإدارة:'); }
+  const rl = await role(env, chat);
+  if (!rl) return;
+  const lead = rl !== 'adm';
+  switch (p[0]) {
+    case 'ox': {
+      const st = await getSt(env, chat) || '';
+      await setSt(env, chat, null);
+      if (p[1] !== 'yes' || !st.startsWith('ops:')) return edit(['تمام، لم أنفّذ شيئًا.', null]);
+      await tgr(env, 'editMessageReplyMarkup', { chat_id: chat, message_id: mid, reply_markup: kb([[{ text: 'جارٍ التنفيذ…', callback_data: 'x:noop' }]]) });
+      try { return await execOps(env, chat, JSON.parse(st.slice(4))); } catch (e) { return send('تعذّر التنفيذ، أعد طلبك.'); }
+    }
+    case 'bc': {
+      const st = await getSt(env, chat) || '';
+      if (p[1] === 'ok' && st.startsWith('bcp:')) { await setSt(env, chat, 'bcpin:' + st.slice(4)); return send('أدخل رمز التأكيد لإرسال الرسالة للجميع:'); }
+      await setSt(env, chat, null); return edit(['أُلغي الإرسال.', null]);
+    }
+    case 'rv': await setSt(env, chat, 'reply:' + p[1]); return send('اكتب ردك، ويصله داخل البوت:');
+    case 'rd':
+      await env.DB.prepare('UPDATE reports SET done=1, by_name=? WHERE id=?').bind(await nameOf(env, chat), Number(p[1])).run();
+      return tgr(env, 'editMessageReplyMarkup', { chat_id: chat, message_id: mid, reply_markup: kb([[{ text: 'تمّ', callback_data: 'x:noop' }]]) });
+    case 'op': {
+      const what = p[1];
+      if (what === 'home') return edit(await panel(env, chat, rl));
+      if (what === 'guide') return sendGuide(env, chat);
+      if (what === 'stats') return edit([await statsText(env), kb([[{ text: 'تحديث', callback_data: 'x:op:stats' }], [{ text: '↩️ اللوحة', callback_data: 'x:op:home' }]])]);
+      if (what === 'bc') { await setSt(env, chat, 'bc'); return send('أرسل الآن الرسالة التي تصل لجميع المستخدمين (نصًّا أو صورة أو صوتًا أو فيديو):'); }
+      if (what === 'rep') {
+        const { results } = await env.DB.prepare('SELECT * FROM reports WHERE done=0 ORDER BY id DESC LIMIT 8').all();
+        if (!results.length) return edit(['لا رسائل جديدة.', kb([[{ text: '↩️ اللوحة', callback_data: 'x:op:home' }]])]);
+        for (const r of results.reverse()) await send(`🚩 من ${r.name} (${r.user}):\n\n${cut(r.text, 3500)}`, kb([[{ text: 'رد عليه', callback_data: `x:rv:${r.id}` }, { text: 'تمّ', callback_data: `x:rd:${r.id}` }]]));
+        return;
+      }
+      if (what === 'rules') {
+        const { results } = await env.DB.prepare('SELECT id, text FROM rules ORDER BY id').all();
+        const rows = results.map(r => [{ text: '🗑 ' + cut(r.text, 40), callback_data: `x:rl:del:${r.id}` }]);
+        rows.push([{ text: '➕ أمر جديد', callback_data: 'x:rl:add' }], [{ text: '↩️ اللوحة', callback_data: 'x:op:home' }]);
+        return edit(['🧠 الأوامر التي تعلّمها البوت (اضغط لحذف أمر):\n\n' + (results.map((r, i) => `${AR(i + 1)}. ${r.text}`).join('\n') || 'لا أوامر بعد.'), kb(rows)]);
+      }
+      if (!lead) return;
+      if (what === 'adm') {
+        const gens = (await env.DB.prepare('SELECT g.id, u.name FROM gadmins g LEFT JOIN users u ON u.id=g.id').all()).results;
+        const adms = (await env.DB.prepare('SELECT a.id, u.name, p.parent FROM admins a LEFT JOIN users u ON u.id=a.id LEFT JOIN adm_parent p ON p.id=a.id').all()).results;
+        const rows = [];
+        for (const r of gens) rows.push([{ text: `🎖 ${r.name || r.id}` + (rl === 'dev' ? ' — إزالة' : ''), callback_data: rl === 'dev' ? `x:ad:gdel:${r.id}` : 'x:noop' }]);
+        for (const r of adms) rows.push([{ text: `🛡 ${r.name || r.id} — إزالة`, callback_data: `x:ad:del:${r.id}` }]);
+        if (rl === 'dev') {
+          const reqs = (await env.DB.prepare('SELECT r.id, u.name FROM admin_req r LEFT JOIN users u ON u.id=r.id').all()).results;
+          for (const r of reqs) rows.push([{ text: `📝 ${r.name || r.id}: قبول`, callback_data: `x:ad:ok:${r.id}` }, { text: 'رفض', callback_data: `x:ad:no:${r.id}` }]);
+        }
+        rows.push([{ text: '➕ إضافة مشرف برقم حسابه', callback_data: 'x:ad:add' }], [{ text: '↩️ اللوحة', callback_data: 'x:op:home' }]);
+        return edit([`👥 المشرفون (🎖 مشرف عام، 🛡 مشرف)\n\nرمز تابعيك: ${await inviteCode(chat)}`, kb(rows)]);
+      }
+      if (what === 'log' || what === 'flog') {
+        let q;
+        if (rl === 'dev' && what === 'log') q = env.DB.prepare('SELECT * FROM log ORDER BY id DESC LIMIT 25');
+        else q = env.DB.prepare('SELECT * FROM log WHERE who=? OR who IN (SELECT id FROM adm_parent WHERE parent=?) ORDER BY id DESC LIMIT 25').bind(chat, chat);
+        const { results } = await q.all();
+        const lines = [];
+        for (const r of results) lines.push(`▪️ ${await nameOf(env, r.who)}: ${r.action}${r.detail ? ' — ' + cut(r.detail, 90) : ''}\n   ${new Date((r.at + 3 * 3600) * 1000).toISOString().slice(0, 16).replace('T', ' ')}`);
+        return edit([cut((what === 'log' ? '📜 سجلّ المشرفين\n\n' : '📜 سجلّك وسجلّ تابعيك\n\n') + (lines.join('\n') || 'لا شيء بعد.'), 4000), kb([[{ text: '↩️ اللوحة', callback_data: 'x:op:home' }]])]);
+      }
+      return;
+    }
+    case 'rl': {
+      if (p[1] === 'add') { await setSt(env, chat, 'rule'); return send('اكتب الأمر الذي يتعلّمه البوت ويعمل به:'); }
+      if (p[1] === 'del') {
+        const r = await env.DB.prepare('SELECT text FROM rules WHERE id=?').bind(Number(p[2])).first();
+        await env.DB.prepare('DELETE FROM rules WHERE id=?').bind(Number(p[2])).run(); RULES.at = 0;
+        await logIt(env, chat, 'حذف أمرًا', r && r.text);
+        return edit(['حُذف الأمر.', kb([[{ text: '🧠 الأوامر', callback_data: 'x:op:rules' }]])]);
+      }
+      return;
+    }
+    case 'ad': {
+      if (!lead) return;
+      const id = Number(p[2]);
+      if (p[1] === 'add') { await setSt(env, chat, 'addadm'); return send('أرسل رقم حساب المشرف في تيليجرام (أرقام):'); }
+      if (p[1] === 'ok' && rl === 'dev') {
+        await env.DB.batch([env.DB.prepare('INSERT OR IGNORE INTO admins(id) VALUES(?)').bind(id), env.DB.prepare('DELETE FROM admin_req WHERE id=?').bind(id),
+          env.DB.prepare('INSERT INTO adm_parent(id,parent) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET parent=excluded.parent').bind(id, chat)]);
+        await logIt(env, chat, 'قبل طلب إشراف', `${await nameOf(env, id)} (${id})`);
+        await say(env, id, 'قُبل طلبك، وصرت مشرفًا. وهذا دليلك:');
+        await sendGuide(env, id);
+        return edit(['قُبل، وصار مشرفًا.', null]);
+      }
+      if (p[1] === 'no' && rl === 'dev') {
+        await env.DB.prepare('DELETE FROM admin_req WHERE id=?').bind(id).run();
+        await say(env, id, 'لم يُقبل طلب الإشراف.');
+        return edit(['رُفض الطلب.', null]);
+      }
+      if (p[1] === 'del') {
+        await env.DB.batch([env.DB.prepare('DELETE FROM admins WHERE id=?').bind(id), env.DB.prepare('DELETE FROM adm_parent WHERE id=?').bind(id)]);
+        await logIt(env, chat, 'أزال مشرفًا', `${await nameOf(env, id)} (${id})`);
+        return edit(['أُزيل المشرف.', kb([[{ text: '👥 المشرفون', callback_data: 'x:op:adm' }]])]);
+      }
+      if (p[1] === 'gdel' && rl === 'dev') {
+        await env.DB.prepare('DELETE FROM gadmins WHERE id=?').bind(id).run();
+        await logIt(env, chat, 'أزال مشرفًا عامًا', `${await nameOf(env, id)} (${id})`);
+        return edit(['أُزيل المشرف العام.', kb([[{ text: '👥 المشرفون', callback_data: 'x:op:adm' }]])]);
+      }
+      return;
+    }
+    case 'wl': {
+      if (!lead) return;
+      if (p[1] === 'show') return edit(['✏️ رسالة الترحيب الحالية:\n\n' + await welcomeText(env), kb([[{ text: 'تعديلها', callback_data: 'x:wl:edit' }, { text: 'الأصلية', callback_data: 'x:wl:reset' }], [{ text: '↩️ اللوحة', callback_data: 'x:op:home' }]])]);
+      if (p[1] === 'edit') { await setSt(env, chat, 'welcome'); return send('اكتب رسالة الترحيب الجديدة كاملة:'); }
+      if (p[1] === 'reset') { await setKV(env, 'welcome', null); WEL.at = 0; await logIt(env, chat, 'أرجع رسالة الترحيب الأصلية', ''); return edit(['رجعت رسالة الترحيب الأصلية.', kb([[{ text: '↩️ اللوحة', callback_data: 'x:op:home' }]])]); }
+      return;
+    }
+    case 'pf': {
+      if (!lead) return;
+      if (p[1] === 'home') return edit(await profilePanel(env));
+      if (p[1] === 'photo') { await setSt(env, chat, 'botphoto'); return send('أرسل الآن الصورة الجديدة للبوت (صورة، لا ملف):'); }
+      if (PROFILE[p[1]]) { await setSt(env, chat, 'pf:' + p[1]); return send(`اكتب ${PROFILE[p[1]].name} الجديد (حتى ${AR(PROFILE[p[1]].max)} حرفًا):`); }
+      return;
+    }
+    case 'lo': {
+      if (!lead) return;
+      const L = await loadLayout(env, true);
+      let ids = [...L.ids], hidden = [...L.hidden];
+      if (p[1] === 'u' || p[1] === 'd') {
+        const i = Number(p[2]), j = p[1] === 'u' ? i - 1 : i + 1;
+        if (j >= 0 && j < ids.length) { [ids[i], ids[j]] = [ids[j], ids[i]]; await saveLayout(env, ids, hidden); await logIt(env, chat, 'رتّب الأزرار', (btnOf(ids[j]) || {}).text); }
+      } else if (p[1] === 'h') { ids = ids.filter(x => x !== p[2]); if (!hidden.includes(p[2])) hidden.push(p[2]); await saveLayout(env, ids, hidden); await logIt(env, chat, 'أخفى زرًا', (btnOf(p[2]) || {}).text); }
+      else if (p[1] === 's') { hidden = hidden.filter(x => x !== p[2]); ids.push(p[2]); await saveLayout(env, ids, hidden); await logIt(env, chat, 'أظهر زرًا', (btnOf(p[2]) || {}).text); }
+      else if (p[1] === 'reset') { await setKV(env, 'layout', null); LAYOUT.at = 0; await logIt(env, chat, 'أرجع ترتيب الأزرار الأصلي', ''); }
+      else if (p[1] === 'del') { await env.DB.prepare('DELETE FROM cbtn WHERE id=?').bind(Number(p[2])).run(); LAYOUT.at = 0; await logIt(env, chat, 'حذف زرًا', p[2]); }
+      else if (p[1] === 'new') { await setSt(env, chat, 'cbt1'); return send('اكتب اسم الزر الجديد (ويمكن أن تبدأه برمز):'); }
+      return edit(await layoutPanel(env));
+    }
+    case 'dl': {
+      const back = [{ text: '↩️ الدرس اليومي', callback_data: 'x:dl:home' }];
+      if (p[1] === 'home') return edit(await dailyPanel(env));
+      if (p[1] === 'st') return edit([await dailyStatsText(env), kb([[{ text: 'تحديث', callback_data: 'x:dl:st' }], back])]);
+      if (p[1] === 'addch') { await setSt(env, chat, 'addch'); return send('أضف البوت مشرفًا في القناة أولًا، ثم أرسل معرّفها مثل @qaidghsh، أو أعد توجيه أي منشور منها إلى هنا:'); }
+      if (p[1] === 'dest') {
+        const { results } = await env.DB.prepare('SELECT chat, title FROM daily_dest ORDER BY title').all();
+        const rows = results.map(r => [{ text: `🗑 ${cut(r.title || String(r.chat), 35)}`, callback_data: `x:dl:rm:${r.chat}` }]);
+        rows.push(back);
+        return edit([results.length ? 'القنوات والمجموعات (اضغط لإيقاف الدرس اليومي فيها):' : 'لا توجد بعد.\nأضف البوت مشرفًا في القناة أو المجموعة، ثم اكتب فيها /daily', kb(rows)]);
+      }
+      if (p[1] === 'rm') {
+        await env.DB.prepare('DELETE FROM daily_dest WHERE chat=?').bind(Number(p[2])).run();
+        await logIt(env, chat, 'أوقف الدرس اليومي في', p[2]);
+        return edit(['أُوقف فيها.', kb([back])]);
+      }
+      if (p[1] === 'sdel') {
+        await env.DB.prepare('DELETE FROM daily_slot WHERE id=?').bind(Number(p[2])).run();
+        await logIt(env, chat, 'حذف موعدًا من الدرس اليومي', p[2]);
+        return edit(await dailyPanel(env));
+      }
+      if (p[1] === 'new') return edit(['اختر ساعة الموعد الجديد (بتوقيت مكة):', kb([...hourGrid('x:dl:nh'), back])]);
+      if (p[1] === 'nh') return edit([`الموعد: ${hourName(p[2])}. ماذا يُرسل فيه؟`, kb([[{ text: '📚 سلسلة بالترتيب', callback_data: `x:dl:nm:${p[2]}:s` }, { text: '🎲 دروس متفرقة', callback_data: `x:dl:nm:${p[2]}:r` }], back])]);
+      if (p[1] === 'nm') {
+        if (p[3] === 'r') { await addSlot(env, chat, p[2], 'random'); return edit(await dailyPanel(env)); }
+        const gs = await groups(env);
+        const rows = gs.slice(0, 60).map((g, i) => [{ text: `📚 ${cut(g[0], 40)} (${AR(g[1].length)})`, callback_data: `x:dl:ns:${p[2]}:${i}` }]);
+        rows.push(back);
+        return edit(['اختر السلسلة التي يُرسل منها درس كل يوم بالترتيب:', kb(rows)]);
+      }
+      if (p[1] === 'ns' || p[1] === 'ns2') {
+        const h = p[1] === 'ns' ? p[2] : p[3], gi = Number(p[1] === 'ns' ? p[3] : p[2]);
+        const g = (await groups(env))[gi];
+        if (!g) return;
+        await addSlot(env, chat, h, 'series', g[0]);
+        return send(`صارت «${g[0]}» تُرسل كل يوم ${hourName(h)} بتوقيت مكة، درسًا درسًا بالترتيب.\nوإذا انتهت نبّهتك.`, kb([back]));
+      }
+      if (p[1] === 'set') {
+        const g = (await groups(env))[Number(p[2])];
+        if (!g) return;
+        return send(`«${g[0]}»: في أي ساعة تُرسل كل يوم (بتوقيت مكة)؟`, kb([...hourGrid(`x:dl:ns2:${p[2]}`), back]));
+      }
+      if (p[1] === 'q') {
+        const { results } = await env.DB.prepare('SELECT q.id, i.title FROM daily_q q LEFT JOIN item i ON i.n=q.n ORDER BY q.id LIMIT 20').all();
+        const rows = results.map(r => [{ text: `🗑 ${cut(bare(r.title || 'درس'), 38)}`, callback_data: `x:dl:qrm:${r.id}` }]);
+        rows.push(back);
+        return edit(['قائمة الدروس المحددة (تُرسل قبل غيرها، درس في كل موعد):\n\nلإضافة درس: افتح أي درس في البوت، ثم اضغط «📅 أضفه لقائمة الدرس اليومي» تحته.', kb(rows)]);
+      }
+      if (p[1] === 'qrm') { await env.DB.prepare('DELETE FROM daily_q WHERE id=?').bind(Number(p[2])).run(); return edit(['حُذف من القائمة.', kb([back])]); }
+      if (p[1] === 'qadd') {
+        await env.DB.prepare('INSERT INTO daily_q(n,by) VALUES(?,?)').bind(Number(p[2]), chat).run();
+        await logIt(env, chat, 'أضاف درسًا لقائمة الدرس اليومي', p[2]);
+        return send('أُضيف إلى قائمة الدرس اليومي.');
+      }
+      if (p[1] === 'now') return send(`أُرسل الدرس إلى ${AR(await sendNow(env, chat))} قناة ومجموعة.`, kb([back]));
+      return;
+    }
+  }
+}
+
 async function update(env, u) {
+  await ensure(env);
+  await ensureHook(env);
+  await loadLayout(env);
+  if (u.channel_post) return onChannelPost(env, u.channel_post);
   const m = u.message;
+  if (m && m.chat && (m.chat.type === 'group' || m.chat.type === 'supergroup')) return onGroupMessage(env, m);
   if (m && m.chat && m.chat.type === 'private') {
+    await seen(env, m);
+    if (await staffText(env, m)) return;
     const text = (m.text || '').trim();
     if (!text) return say(env, m.chat.id, 'اكتب ما تبحث عنه كتابةً.');
     if (await openMode(env, m.chat.id, text)) return;
     if (/^\/(start|help)/.test(text)) {
-      const sent = await say(env, m.chat.id, HELLO, topicKeys());
+      const sent = await say(env, m.chat.id, await welcomeText(env), topicKeys());
       // The welcome stays pinned at the top of the chat, with the sheikh's channels.
       if (sent && /^\/start/.test(text)) await tg(env, 'pinChatMessage', { chat_id: m.chat.id, message_id: sent.message_id, disable_notification: true });
       return;
     }
     if (/^\/(abwab|menu)/.test(text)) return say(env, m.chat.id, '📚 اختر باباً:', topicKeys());
     if (/^\/(durus|silsila)/.test(text)) return groupMenu(env, m.chat.id);
+    const rl = await role(env, m.chat.id);
+    if (rl && !text.startsWith('/') && await staffChat(env, m.chat.id, text, rl)) return;
     return onText(env, m.chat.id, text.replace(/^\/\S+\s*/, '') || text);
   }
   const c = u.callback_query;
   if (c && c.message) {
     await tg(env, 'answerCallbackQuery', { callback_query_id: c.id });
     const chat = c.message.chat.id;
+    if (String(c.data || '').startsWith('x:')) return staffCallback(env, c);
     const [op, a, b] = String(c.data || '').split('|');
     const n = parseInt(a, 10), at = parseInt(b, 10);
     if (!Number.isFinite(n)) return;
@@ -732,8 +1804,24 @@ export default {
       return new Response('no', { status: 403 });
     }
     const upd = await request.json().catch(() => null);
-    if (upd) ctx.waitUntil(update(env, upd).catch(e => console.log('error', String(e && e.stack || e))));
+    const t0 = Date.now();
+    if (upd) ctx.waitUntil(update(env, upd).catch(e => console.log('error', String(e && e.stack || e))).then(async () => {
+      try {
+        const d = ymDate(), q = [bump(env, `d:${d}:ms`, Date.now() - t0), bump(env, `d:${d}:cnt`)];
+        if (env.aiN) { q.push(bump(env, `d:${d}:aims`, env.aiMs), bump(env, `d:${d}:ain`, env.aiN)); env.aiMs = 0; env.aiN = 0; }
+        if (upd.message || upd.callback_query) await env.DB.batch(q);
+      } catch (e) { /* الإحصاء فقط */ }
+    }));
     return new Response('ok');
+  },
+  // كل دقيقة: الرسالة للجميع على دفعات، ثم الدرس اليومي في مواعيده
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async () => {
+      await ensure(env);
+      let busy = false;
+      try { busy = await runJobs(env); } catch (e) { console.log('jobs', String(e)); }
+      if (!busy) { try { await runDaily(env); } catch (e) { console.log('daily', String(e)); } }
+    })());
   },
 };
 
