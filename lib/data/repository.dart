@@ -61,7 +61,7 @@ class Repository extends ChangeNotifier {
   double readingScale = 1.0;
 
   /// Color theme: 'green' (green & gold), 'black' (black & gold), 'paper'.
-  String palette = 'tibyan';
+  String palette = 'shabira';
 
   /// Answers opened, per month: {'2026-11': {'id1', 'id2'}}.
   Map<String, Set<String>> readLog = {};
@@ -206,7 +206,7 @@ class Repository extends ChangeNotifier {
     fontFamily = prefs.getString('fontFamily') ?? 'Amiri';
     readingScale = prefs.getDouble('readingScale') ?? 1.0;
     readLater = (prefs.getStringList('readLater') ?? []).toSet();
-    palette = prefs.getString('palette') ?? 'tibyan';
+    palette = prefs.getString('palette') ?? 'shabira';
     // 4.11: the new calm look becomes the default for everyone still on the old default.
     if (!(prefs.getBool('look411') ?? false)) {
       if (palette == 'teal') {
@@ -214,6 +214,15 @@ class Repository extends ChangeNotifier {
         prefs.setString('palette', palette);
       }
       prefs.setBool('look411', true);
+    }
+    // 4.16: the app's own look «حبر وذهب» becomes the default for everyone still
+    // on the old default; any other chosen palette is kept.
+    if (!(prefs.getBool('look416') ?? false)) {
+      if (palette == 'tibyan') {
+        palette = 'shabira';
+        prefs.setString('palette', palette);
+      }
+      prefs.setBool('look416', true);
     }
     try {
       final raw = jsonDecode(prefs.getString('readLog') ?? '{}') as Map<String, dynamic>;

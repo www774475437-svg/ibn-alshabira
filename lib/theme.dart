@@ -27,6 +27,27 @@ class Pal {
   static Color _lineOf(Color p) => Color.lerp(const Color(0xFFE3E3DE), p, .10)!;
 }
 
+/// One scale of spacing for the whole app, so every page breathes alike.
+abstract final class Space {
+  static const xs = 4.0;
+  static const s = 8.0;
+  static const m = 12.0;
+  static const l = 16.0;
+  static const xl = 20.0;
+  static const xxl = 24.0;
+}
+
+/// One family of rounded corners. Things inside another keep the same
+/// centre of curve (inner corner = outer corner − the gap between them).
+abstract final class Corner {
+  static const s = 14.0; // small chips, icon squares
+  static const m = 18.0; // list rows, snack bars
+  static const l = 22.0; // tiles and fields
+  static const xl = 26.0; // cards
+  static const sheet = 30.0; // sheets and dialogs
+  static const pill = 999.0; // buttons, bars
+}
+
 /// palette: 'teal' (light, teal & gold — default), 'green' (green & gold),
 /// 'black' (black & gold, always dark), 'paper' (warm paper, always light).
 ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String palette = 'teal']) {
@@ -36,7 +57,8 @@ ThemeData buildTheme(Brightness brightness, [String fontFamily = '', String pale
   final paper = palette == 'paper';
   final calm = palette == 'tibyan';
   final teal = palette == 'teal';
-  if (calm) return _calmTheme(dark, fontFamily);
+  if (palette == 'shabira') return _calmTheme(dark, fontFamily, _Calm.shabira(dark));
+  if (calm) return _calmTheme(dark, fontFamily, _Calm.tibyan(dark));
 
   final brand = paper ? const Color(0xFF6B5326) : (teal ? kTealDark : kGreen);
   final accent = dark ? kGold : (teal ? kTeal : brand);
@@ -219,38 +241,125 @@ const kCalmBrown = Color(0xFF8A5E24);
 const kCalmBrownDark = Color(0xFF5E3F18);
 const kCalmLight = Color(0xFFD2B27A);
 
-ThemeData _calmTheme(bool dark, String fontFamily) {
+/// «حبر وذهب» — the own look of «ابن الشابرة»: the deep night-blue of its icon
+/// (the ink of the manuscripts) with the gold of its titles, on a soft ivory
+/// page by day and a deep ink page by night. Same calm shapes as the family
+/// of apps, its own colours.
+const kInkBlue = Color(0xFF1B3560);
+const kInkNavy = Color(0xFF14284A);
+const kLeafGold = Color(0xFFD9B866);
+
+/// The colours of one calm look; the shapes are shared.
+class _Calm {
+  final Color bg, card, ink, accent, line, seed, brand, filledBg, filledFg, fab, fabFg, snack, sheet, popup;
+  final Color container, containerHigh, containerHighest, outline, outlineVariant, onVariant, onContainer;
+  const _Calm({
+    required this.bg,
+    required this.card,
+    required this.ink,
+    required this.accent,
+    required this.line,
+    required this.seed,
+    required this.brand,
+    required this.filledBg,
+    required this.filledFg,
+    required this.fab,
+    required this.fabFg,
+    required this.snack,
+    required this.sheet,
+    required this.popup,
+    required this.container,
+    required this.containerHigh,
+    required this.containerHighest,
+    required this.outline,
+    required this.outlineVariant,
+    required this.onVariant,
+    required this.onContainer,
+  });
+
+  /// «هادئ»: the look of «تبيان القرآن».
+  factory _Calm.tibyan(bool dark) => _Calm(
+        bg: dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7),
+        card: dark ? const Color(0xFF1C1C1E) : Colors.white,
+        ink: dark ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14),
+        accent: dark ? kCalmLight : kCalmBrown,
+        line: dark ? const Color(0xFF2C2C2E) : const Color(0x14000000),
+        seed: const Color(0xFF8A7A5E),
+        brand: dark ? const Color(0xFF3A2F22) : const Color(0xFF86643A),
+        filledBg: dark ? const Color(0xFFF2F2F2).withValues(alpha: .94) : const Color(0xFF1F1B14).withValues(alpha: .92),
+        filledFg: dark ? Colors.black : Colors.white,
+        fab: dark ? kCalmLight : kCalmBrown,
+        fabFg: dark ? Colors.black : Colors.white,
+        snack: dark ? const Color(0xFF2C2C2E) : const Color(0xFF2A2318),
+        sheet: dark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7),
+        popup: dark ? const Color(0xF02C2C2E) : const Color(0xF7FFFFFF),
+        container: dark ? const Color(0xFF111113) : const Color(0xFFEFEFF4),
+        containerHigh: dark ? const Color(0xFF17171A) : const Color(0xFFEAEAEF),
+        containerHighest: dark ? const Color(0xFF1E1E22) : const Color(0xFFE4E4EA),
+        outline: dark ? const Color(0xFF6C6C70) : const Color(0xFF8E8E93),
+        outlineVariant: dark ? const Color(0xFF3A3A3C) : const Color(0xFFD1D1D6),
+        onVariant: dark ? const Color(0xFFB9B9BE) : const Color(0xFF5C5C61),
+        onContainer: dark ? Colors.white : const Color(0xFF2A2318),
+      );
+
+  /// «حبر وذهب».
+  factory _Calm.shabira(bool dark) => _Calm(
+        bg: dark ? const Color(0xFF060A12) : const Color(0xFFF4F3EF),
+        card: dark ? const Color(0xFF111827) : Colors.white,
+        ink: dark ? const Color(0xFFEEF0F4) : const Color(0xFF141E33),
+        accent: dark ? kLeafGold : kInkBlue,
+        line: dark ? const Color(0xFF1F283A) : const Color(0x141B3560),
+        seed: const Color(0xFF2B4A7A),
+        brand: dark ? const Color(0xFF17223A) : kInkNavy,
+        filledBg: dark ? kLeafGold : kInkNavy,
+        filledFg: dark ? const Color(0xFF0B1220) : Colors.white,
+        fab: dark ? kLeafGold : kInkNavy,
+        fabFg: dark ? const Color(0xFF0B1220) : Colors.white,
+        snack: dark ? const Color(0xFF1A2335) : const Color(0xFF14213A),
+        sheet: dark ? const Color(0xFF111827) : const Color(0xFFF4F3EF),
+        popup: dark ? const Color(0xF0182033) : const Color(0xF7FFFFFF),
+        container: dark ? const Color(0xFF0B111D) : const Color(0xFFEEEDE7),
+        containerHigh: dark ? const Color(0xFF101827) : const Color(0xFFE8E7E1),
+        containerHighest: dark ? const Color(0xFF162033) : const Color(0xFFE2E1DA),
+        outline: dark ? const Color(0xFF6B7489) : const Color(0xFF8A8F9C),
+        outlineVariant: dark ? const Color(0xFF283146) : const Color(0xFFD6D5CE),
+        onVariant: dark ? const Color(0xFFB6BDCB) : const Color(0xFF545B6A),
+        onContainer: dark ? Colors.white : const Color(0xFF14213A),
+      );
+}
+
+ThemeData _calmTheme(bool dark, String fontFamily, _Calm c) {
   final b = dark ? Brightness.dark : Brightness.light;
-  final bg = dark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
-  final cardColor = dark ? const Color(0xFF1C1C1E) : Colors.white;
-  final ink = dark ? const Color(0xFFF2F2F2) : const Color(0xFF1F1B14);
-  final accent = dark ? kCalmLight : kCalmBrown;
-  final line = dark ? const Color(0xFF2C2C2E) : const Color(0x14000000);
+  final bg = c.bg;
+  final cardColor = c.card;
+  final ink = c.ink;
+  final accent = c.accent;
+  final line = c.line;
   final ui = TextStyle(fontFamily: kUiFont, color: ink);
-  final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF8A7A5E), brightness: b).copyWith(
+  final scheme = ColorScheme.fromSeed(seedColor: c.seed, brightness: b).copyWith(
     primary: accent,
     secondary: kGold,
     surface: bg,
     onSurface: ink,
     surfaceContainerLowest: cardColor,
     surfaceContainerLow: cardColor,
-    surfaceContainer: dark ? const Color(0xFF111113) : const Color(0xFFEFEFF4),
-    surfaceContainerHigh: dark ? const Color(0xFF17171A) : const Color(0xFFEAEAEF),
-    surfaceContainerHighest: dark ? const Color(0xFF1E1E22) : const Color(0xFFE4E4EA),
+    surfaceContainer: c.container,
+    surfaceContainerHigh: c.containerHigh,
+    surfaceContainerHighest: c.containerHighest,
     primaryContainer: accent.withValues(alpha: dark ? .30 : .16),
-    onPrimaryContainer: dark ? Colors.white : const Color(0xFF2A2318),
+    onPrimaryContainer: c.onContainer,
     secondaryContainer: accent.withValues(alpha: dark ? .26 : .14),
-    onSecondaryContainer: dark ? Colors.white : const Color(0xFF2A2318),
-    outline: dark ? const Color(0xFF6C6C70) : const Color(0xFF8E8E93),
-    outlineVariant: dark ? const Color(0xFF3A3A3C) : const Color(0xFFD1D1D6),
-    onSurfaceVariant: dark ? const Color(0xFFB9B9BE) : const Color(0xFF5C5C61),
+    onSecondaryContainer: c.onContainer,
+    outline: c.outline,
+    outlineVariant: c.outlineVariant,
+    onSurfaceVariant: c.onVariant,
   );
   return ThemeData(
     useMaterial3: true,
     fontFamily: fontFamily.isEmpty ? null : fontFamily,
     colorScheme: scheme,
     scaffoldBackgroundColor: bg,
-    extensions: [BrandColors(brand: dark ? const Color(0xFF3A2F22) : const Color(0xFF86643A), calm: true)],
+    extensions: [BrandColors(brand: c.brand, calm: true)],
     appBarTheme: AppBarTheme(
       centerTitle: false,
       backgroundColor: bg,
@@ -269,31 +378,31 @@ ThemeData _calmTheme(bool dark, String fontFamily) {
       surfaceTintColor: Colors.transparent,
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corner.xl)),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: dark ? const Color(0xF02C2C2E) : const Color(0xF7FFFFFF),
+      color: c.popup,
       surfaceTintColor: Colors.transparent,
       elevation: 12,
       shadowColor: Colors.black.withValues(alpha: .22),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corner.l)),
       textStyle: ui.copyWith(fontSize: 15.5, fontWeight: FontWeight.w600),
       menuPadding: const EdgeInsets.symmetric(vertical: 8),
     ),
     dialogTheme: DialogThemeData(
       surfaceTintColor: Colors.transparent,
-      backgroundColor: dark ? const Color(0xFF1C1C1E) : Colors.white,
+      backgroundColor: cardColor,
       titleTextStyle: ui.copyWith(fontSize: 20, fontWeight: FontWeight.w800),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corner.sheet)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       surfaceTintColor: Colors.transparent,
-      backgroundColor: dark ? const Color(0xFF1C1C1E) : bg,
+      backgroundColor: c.sheet,
       showDragHandle: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(30))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Corner.sheet))),
     ),
     listTileTheme: ListTileThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corner.m)),
       iconColor: accent,
       titleTextStyle: ui.copyWith(fontSize: 15.5, fontWeight: FontWeight.w600),
       subtitleTextStyle: ui.copyWith(fontSize: 12.5, color: ink.withValues(alpha: .6)),
@@ -310,9 +419,9 @@ ThemeData _calmTheme(bool dark, String fontFamily) {
       filled: true,
       fillColor: cardColor,
       hintStyle: ui.copyWith(color: ink.withValues(alpha: .45)),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide(color: accent, width: 1.6)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(Corner.l), borderSide: BorderSide.none),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(Corner.l), borderSide: BorderSide.none),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(Corner.l), borderSide: BorderSide(color: accent, width: 1.6)),
     ),
     dividerTheme: DividerThemeData(color: line, space: 1, thickness: .6),
     tabBarTheme: TabBarThemeData(
@@ -335,8 +444,8 @@ ThemeData _calmTheme(bool dark, String fontFamily) {
         minimumSize: const Size(64, 50),
         padding: const EdgeInsets.symmetric(horizontal: 22),
         elevation: 0,
-        backgroundColor: dark ? const Color(0xFFF2F2F2).withValues(alpha: .94) : const Color(0xFF1F1B14).withValues(alpha: .92),
-        foregroundColor: dark ? Colors.black : Colors.white,
+        backgroundColor: c.filledBg,
+        foregroundColor: c.filledFg,
         textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 15.5, fontWeight: FontWeight.w800),
       ),
     ),
@@ -356,7 +465,7 @@ ThemeData _calmTheme(bool dark, String fontFamily) {
         shape: const StadiumBorder(),
         minimumSize: const Size(64, 48),
         backgroundColor: dark ? Colors.white.withValues(alpha: .08) : Colors.white,
-        foregroundColor: dark ? Colors.white : const Color(0xFF2A2318),
+        foregroundColor: dark ? Colors.white : c.onContainer,
         side: BorderSide(color: dark ? Colors.white12 : const Color(0x1F000000)),
         textStyle: const TextStyle(fontFamily: kUiFont, fontSize: 15.5, fontWeight: FontWeight.w700),
       ),
@@ -370,8 +479,8 @@ ThemeData _calmTheme(bool dark, String fontFamily) {
     ),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: ink)),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: dark ? kCalmLight : kCalmBrown,
-      foregroundColor: dark ? Colors.black : Colors.white,
+      backgroundColor: c.fab,
+      foregroundColor: c.fabFg,
       shape: const CircleBorder(),
       elevation: 4,
     ),
@@ -383,9 +492,9 @@ ThemeData _calmTheme(bool dark, String fontFamily) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: dark ? const Color(0xFF2C2C2E) : const Color(0xFF2A2318),
+      backgroundColor: c.snack,
       contentTextStyle: const TextStyle(fontFamily: kUiFont, color: Colors.white, fontSize: 15),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corner.m)),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
       TargetPlatform.android: CupertinoPageTransitionsBuilder(),
@@ -528,7 +637,7 @@ class SoftTile extends StatelessWidget {
         low: .97,
         child: Material(
           color: Theme.of(context).cardTheme.color ?? Colors.white,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(Corner.l),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,

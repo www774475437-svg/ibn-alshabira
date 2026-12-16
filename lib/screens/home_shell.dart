@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -9,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/glass.dart';
 
 import '../services/cloud.dart';
 import '../services/net.dart';
@@ -222,6 +222,31 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
                 ),
               ),
             ),
+            // Scroll edge: the page fades softly into the background under the
+            // bar, so lines passing beneath the glass never clash with its icons.
+            if (!keyboard)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: barH + bottom + 28,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Pal.bg(context).withValues(alpha: 0),
+                          Pal.bg(context).withValues(alpha: .55),
+                          Pal.bg(context).withValues(alpha: .82),
+                        ],
+                        stops: const [0, .55, 1],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             Positioned(left: 0, right: 0, bottom: keyboard ? 0 : room, child: const _OfflineBar()),
             Positioned(
               left: 12,
@@ -316,7 +341,8 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
       (IconData, IconData, String, int) Function(String) dest) {
     const pad = 5.0;
     final item = (full - pad * 2) / ids.length;
-    final t = _slide.value;
+    // «تقليل الحركة» in the phone's settings: the lens just moves, no stretch.
+    final t = MediaQuery.disableAnimationsOf(context) ? 1.0 : _slide.value;
     final pos = from + (index - from) * Curves.easeOutBack.transform(t);
     final stretch = math.sin(math.pi * t) * item * 0.38 * (index - from).abs().clamp(0, 1);
     final squash = 1 - math.sin(math.pi * t) * 0.14;
@@ -327,15 +353,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
         top: pad + (pillH * (1 - squash)) / 2,
         width: item + stretch,
         height: pillH * squash,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: Pal.dark(context) ? Colors.white.withValues(alpha: .13) : Colors.black.withValues(alpha: .065),
-            borderRadius: BorderRadius.circular(32),
-            boxShadow: [
-              BoxShadow(color: Pal.accent(context).withValues(alpha: 0.18 * math.sin(math.pi * t)), blurRadius: 16)
-            ],
-          ),
-        ),
+        child: DecoratedBox(decoration: glassLens(context, glow: math.sin(math.pi * t))),
       ),
       Padding(
         padding: const EdgeInsets.all(pad),
@@ -362,39 +380,12 @@ class _Glass extends StatelessWidget {
   const _Glass({required this.width, required this.height, required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    final dark = Pal.dark(context);
-    final r = BorderRadius.circular(height / 2 + 4);
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        borderRadius: r,
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .30 : .10), blurRadius: 30, offset: const Offset(0, 10))],
-      ),
-      child: ClipRRect(
-        borderRadius: r,
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 26, sigmaY: 26),
-          child: Container(
-            decoration: BoxDecoration(
-              // Glass: light enough to see the page through it, never washed out.
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: dark
-                    ? [const Color(0xFF3A3A3C).withValues(alpha: .62), const Color(0xFF1C1C1E).withValues(alpha: .66)]
-                    : [Colors.white.withValues(alpha: .74), Colors.white.withValues(alpha: .62)],
-              ),
-              borderRadius: r,
-              border: Border.all(color: (dark ? Colors.white : Colors.white).withValues(alpha: dark ? .12 : .85), width: .8),
-            ),
-            child: Material(type: MaterialType.transparency, child: child),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LiquidGlass(
+        width: width,
+        height: height,
+        borderRadius: BorderRadius.circular(height / 2),
+        child: child,
+      );
 }
 
 class _NavItem extends StatelessWidget {
@@ -416,7 +407,12 @@ class _NavItem extends StatelessWidget {
       ),
     );
     if (item.$4 > 0) icon = Badge(label: Text('${item.$4}'), child: icon);
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.$3,
+      excludeSemantics: true,
+      child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -441,6 +437,7 @@ class _NavItem extends StatelessWidget {
         ),
         ),
       ]),
+      ),
     );
   }
 }

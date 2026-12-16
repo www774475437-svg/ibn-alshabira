@@ -291,9 +291,10 @@ class SettingsScreen extends StatelessWidget {
                 trailing: DropdownButton<String>(
                   value: repo.palette,
                   underline: const SizedBox(),
-                  onChanged: (p) => repo.setPalette(p ?? 'tibyan'),
+                  onChanged: (p) => repo.setPalette(p ?? 'shabira'),
                   items: const [
-                    DropdownMenuItem(value: 'tibyan', child: Text('هادئ (الجديد)')),
+                    DropdownMenuItem(value: 'shabira', child: Text('حبر وذهب (الجديد)')),
+                    DropdownMenuItem(value: 'tibyan', child: Text('هادئ')),
                     DropdownMenuItem(value: 'teal', child: Text('فيروزي وذهبي')),
                     DropdownMenuItem(value: 'green', child: Text('أخضر وذهبي')),
                     DropdownMenuItem(value: 'black', child: Text('أسود وذهبي')),
