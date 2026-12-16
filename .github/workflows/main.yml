@@ -87,6 +87,11 @@ jobs:
       - name: Rename APK
         run: cp build/app/outputs/flutter-apk/app-release.apk ibn-alshabira.apk
 
+      - name: A copy for the PC emulator (store pictures only; not for users)
+        run: |
+          flutter build apk --release --target-platform android-x64 --build-number=${{ github.run_number }} --dart-define=BUILD_NUMBER=${{ github.run_number }}
+          cp build/app/outputs/flutter-apk/app-release.apk ibn-alshabira-x64.apk
+
       - name: Build the Google Play bundle (AAB)
         run: |
           flutter build appbundle --release --build-number=${{ github.run_number }} --dart-define=BUILD_NUMBER=${{ github.run_number }} --dart-define=PLAY=true
@@ -101,6 +106,7 @@ jobs:
           files: |
             ibn-alshabira.apk
             ibn-alshabira-play.aab
+            ibn-alshabira-x64.apk
 
   website:
     needs: [data, android]
