@@ -34,6 +34,7 @@ import 'widgets_screen.dart';
 import 'hijri_screen.dart';
 import 'tawhid_screen.dart';
 import '../services/cloud.dart';
+import '../widgets/sky_card.dart';
 
 class MoreTab extends StatelessWidget {
   const MoreTab({super.key});
@@ -47,21 +48,16 @@ class MoreTab extends StatelessWidget {
     final cloud = Cloud.instance;
     // Every tool in one tidy grid, instead of a long list of big cards.
     final tools = <_Tool>[
-      _Tool(Icons.workspace_premium_outlined, 'كلمة التوحيد', Tint.teal, () => _go(context, const LessonSeriesScreen())),
-      _Tool(Icons.auto_stories_outlined, 'المصحف', Tint.brown, () => _go(context, const QuranScreen())),
-      _Tool(Icons.flag_outlined, 'الختمة', Tint.orange, () => _go(context, const KhatmaScreen())),
-      _Tool(Icons.mosque_outlined, 'الصلاة والقبلة', Tint.blue, () => openPrayer(context)),
-      _Tool(Icons.spa_outlined, 'الأذكار', Tint.green, () => _go(context, const AdhkarScreen())),
-      _Tool(Icons.headphones_rounded, 'الدروس الصوتية', Tint.teal, () => _go(context, const AudioLibraryScreen())),
-      _Tool(Icons.play_circle_outline, 'المرئيات', Tint.rose, () => _go(context, const VideosScreen())),
-      _Tool(Icons.quiz_outlined, 'الأسئلة والأجوبة', Tint.purple, () => openQuiz(context)),
-      _Tool(Icons.calendar_month_outlined, 'التقويم الهجري', Tint.teal, () => _go(context, const HijriScreen())),
+      _Tool(Icons.workspace_premium_outlined, 'كلمة التوحيد', Hue.ink, () => _go(context, const LessonSeriesScreen())),
+      _Tool(Icons.headphones_rounded, 'الدروس الصوتية', Hue.gold, () => _go(context, const AudioLibraryScreen())),
+      _Tool(Icons.play_circle_outline, 'المرئيات', Hue.slate, () => _go(context, const VideosScreen())),
+      _Tool(Icons.quiz_outlined, 'الأسئلة والأجوبة', Hue.bronze, () => openQuiz(context)),
+      _Tool(Icons.calendar_month_outlined, 'التقويم الهجري', Hue.ink, () => _go(context, const HijriScreen())),
       if (cloud.zakatOn || cloud.isAdmin)
-        _Tool(Icons.calculate_outlined, 'حاسبة الزكاة', Tint.orange, () => _go(context, const ZakatScreen())),
+        _Tool(Icons.calculate_outlined, 'حاسبة الزكاة', Hue.gold, () => _go(context, const ZakatScreen())),
       if (lessonsVisible() || cloud.isAdmin)
-        _Tool(Icons.event_note_outlined, 'جدول الدروس', Tint.blue, () => _go(context, const LessonsScreen())),
-      _Tool(Icons.local_library_outlined, 'كتب ينصح بها', Tint.green, () => _go(context, const RecommendedBooksScreen())),
-      _Tool(Icons.headset_mic_outlined, 'دروس الحجوري', Tint.purple, () => _go(context, const HajuriScreen())),
+        _Tool(Icons.event_note_outlined, 'جدول الدروس', Hue.slate, () => _go(context, const LessonsScreen())),
+      _Tool(Icons.local_library_outlined, 'كتب ينصح بها', Hue.bronze, () => _go(context, const RecommendedBooksScreen())),
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('المزيد')),
@@ -71,6 +67,32 @@ class MoreTab extends StatelessWidget {
           padding: EdgeInsets.only(top: 8, bottom: 24 + barRoom(context)),
           children: [
             const MyPageCard(),
+            _FeatureCard(
+              icon: Icons.auto_stories_outlined,
+              title: 'المصحف',
+              subtitle: 'مصحف المدينة برواية حفص، بلا إنترنت',
+              color: Hue.gold,
+              onTap: () => _go(context, const QuranScreen()),
+            ),
+            const KhatmaCard(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+              child: PrayerSkyCard(onTap: () => openPrayer(context)),
+            ),
+            _FeatureCard(
+              icon: Icons.spa_outlined,
+              title: 'الأذكار',
+              subtitle: 'مختصر الأذكار للشيخ، وعدّاد التسبيح',
+              color: Hue.ink,
+              onTap: () => _go(context, const AdhkarScreen()),
+            ),
+            _FeatureCard(
+              icon: Icons.headphones_rounded,
+              title: 'دروس الشيخ يحيى الحجوري',
+              subtitle: 'شرح تفسير ابن كثير مسموعًا، سورة سورة',
+              color: Hue.slate,
+              onTap: () => _go(context, const HajuriScreen()),
+            ),
             const _Group('الأدوات'),
             _ToolGrid(tools),
             const _Group('الشيخ'),
@@ -86,12 +108,6 @@ class MoreTab extends StatelessWidget {
                 title: const Text('من القناة على تيلجرام'),
                 trailing: const Icon(Icons.chevron_left),
                 onTap: () => _go(context, const ChannelScreen()),
-              ),
-              ListTile(
-                leading: const _IconBox(Icons.groups_outlined),
-                title: const Text('المشايخ الثقات المعتمدون'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => _go(context, const ScholarsScreen()),
               ),
               ListTile(
                 leading: const _IconBox(Icons.recommend_outlined),
@@ -134,12 +150,6 @@ class MoreTab extends StatelessWidget {
             ]),
             const _Group('التواصل'),
             _Section(children: [
-              ListTile(
-                leading: const _IconBox(Icons.forum_outlined),
-                title: const Text('اسأل الشيخ'),
-                trailing: const Icon(Icons.chevron_left),
-                onTap: () => _go(context, const AskScreen()),
-              ),
               ListTile(
                 leading: const _IconBox(Icons.code),
                 title: const Text('تواصل مع المطوّر'),
@@ -551,6 +561,60 @@ class AppInfoScreen extends StatelessWidget {
   }
 }
 
+/// The colours of the tools: the ink blue and gold of the app and two soft
+/// neighbours, so the page reads as one family instead of a rainbow.
+class Hue {
+  static const ink = Color(0xFF2B4C7E);
+  static const gold = Color(0xFFB8913A);
+  static const slate = Color(0xFF4F6D8F);
+  static const bronze = Color(0xFF9A7440);
+}
+
+/// One of the main things of the app as a card (as before the grid): its
+/// square, its name and a line about it. A little lower than before.
+class _FeatureCard extends StatelessWidget {
+  final IconData icon;
+  final String title, subtitle;
+  final Color color;
+  final VoidCallback onTap;
+  const _FeatureCard({required this.icon, required this.title, required this.subtitle, required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+        child: Pulse(
+          child: DecoratedBox(
+            decoration: calmCard(context),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Row(children: [
+                    _GradientIcon(icon, color),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(title, style: const TextStyle(fontFamily: kUiFont, fontSize: 17, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 2),
+                        Text(subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      ]),
+                    ),
+                    Icon(Icons.chevron_left, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 /// One tool in the grid: a gradient square and its name under it.
 class _Tool {
   final IconData icon;
@@ -617,10 +681,10 @@ class _GradientIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 50,
-        height: 50,
+        width: 46,
+        height: 46,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(Corner.s),
           gradient: LinearGradient(
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
@@ -629,7 +693,7 @@ class _GradientIcon extends StatelessWidget {
           ),
           boxShadow: [BoxShadow(color: color.withValues(alpha: .30), blurRadius: 10, offset: const Offset(0, 4))],
         ),
-        child: Icon(icon, color: Colors.white, size: 26),
+        child: Icon(icon, color: Colors.white, size: 24),
       );
 }
 
