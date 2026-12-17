@@ -500,7 +500,7 @@ class Repository extends ChangeNotifier {
   /// Answers that look like the text of a question being typed.
   List<Fatwa> similarToText(String text, {int limit = 3}) {
     final words = normalizeArabic(text)
-        .split(RegExp(r'[^\p{L}]+', unicode: true))
+        .split(_nonLetters)
         .where((w) => w.length > 2 && !_stopWords.contains(w))
         .map((w) => w.startsWith('ال') && w.length > 4 ? w.substring(2) : w)
         .toSet();
@@ -719,14 +719,29 @@ class Repository extends ChangeNotifier {
     'التي', 'الذي', 'ذلك', 'يجوز', 'السوال', 'الجواب', 'كان', 'اذا', 'قد', 'به', 'بها', 'له', 'لها',
   };
 
-  Set<String> _keywords(Fatwa f) => normalizeArabic('${f.title} ${f.question} ${f.tags.join(' ')}')
-      .split(RegExp(r'[^\p{L}]+', unicode: true))
+  static final _nonLetters = RegExp(r'[^\p{L}]+', unicode: true);
+
+  // Each answer's words are worked out once and kept with it: working them
+  // out again for every answer each time a page was drawn froze the app.
+  static final _kwCache = Expando<Set<String>>();
+  static final _relatedCache = Expando<List<Fatwa>>();
+
+  Set<String> _keywords(Fatwa f) => _kwCache[f] ??= normalizeArabic('${f.title} ${f.question} ${f.tags.join(' ')}')
+      .split(_nonLetters)
       .where((w) => w.length > 2 && !_stopWords.contains(w))
       .map((w) => w.startsWith('ال') && w.length > 4 ? w.substring(2) : w)
       .toSet();
 
   /// Fatwas on the same topic: shared keywords first, then the same chapter.
   List<Fatwa> related(Fatwa f, {int limit = 5}) {
+    final kept = _relatedCache[f];
+    if (kept != null && kept.length >= limit) return kept.take(limit).toList();
+    final out = _related(f, limit);
+    _relatedCache[f] = out;
+    return out;
+  }
+
+  List<Fatwa> _related(Fatwa f, int limit) {
     final mine = _keywords(f);
     final scored = <(Fatwa, int)>[];
     for (final o in fatwas) {
