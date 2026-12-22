@@ -1,0 +1,225 @@
+"""نسخ كود تطبيقاتي إلى قناة تيليجرام «نسخ تطبيقاتي»، من السيرفر لا من GitHub.
+
+يعمل على سيرفر Hetzner داخل مهمة «ibn stats check» (كل نصف ساعة)، ولا يفعل شيئًا
+إلا إذا تغيّر رقم الطلب في tool/backup_request.txt عن آخر طلب أُنجز.
+GitHub يُقرأ منه الكود فقط (كأي سحب عادي)، والرفع إلى تيليجرام يقوم به السيرفر وحده.
+
+لكل تطبيق: يُنزَّل كوده مضغوطًا، ويُرسل إلى القناة بالبوت المخصّص «نسخ تطبيقاتي».
+النسخة الجديدة تُرسل ردًّا على نسخة التطبيق السابقة، فتُتتبَّع النسخ واحدة بعد واحدة.
+ما لم يتغيّر كوده منذ آخر نسخة لا يُعاد إرساله. ما زاد على 49 ميجا يُقسم أجزاء.
+
+المفاتيح لا تُكتب هنا ولا تُطبع. تُقرأ من بيئة السيرفر (/opt/jobs/.env):
+  BACKUP_BOT_TOKEN  مفتاح بوت «نسخ تطبيقاتي» (يضعه صاحبه بيده). بلا هذا المفتاح لا يعمل شيء.
+  GH_TOKEN          مفتاح قراءة GitHub الموجود أصلًا على السيرفر.
+"""
+import datetime
+import http.client
+import json
+import os
+import shutil
+import tempfile
+import time
+import urllib.request
+import uuid
+
+OWNER = 'www774475437-svg'
+CHAT = '-1005837576327'  # قناة «نسخ تطبيقاتي» فقط، لا يُرسل إلى غيرها
+BOT = os.environ.get('BACKUP_BOT_TOKEN', '')
+GH = os.environ.get('GH_TOKEN', '')
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATE = '/opt/jobs/backup-state.json'
+PART = 49 * 1024 * 1024  # البوت يقبل الملف حتى 50 ميجا
+LIMIT = 33 * 60          # لا يتجاوز العمل هذه المدة؛ الباقي يُكمل في الدورة التالية
+MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+
+APPS = [
+    ('smart-mushaf', 'تبيان القرآن'), ('quran-chroma', 'القرآن كروما'), ('muntaqayat', 'منتقيات الشعر'),
+    ('ibn-alshabira', 'ابن الشابرة'), ('alemad', 'الشيخ سلمان العماد'), ('sada-app', 'صدى السلفية'),
+    ('alaudi', 'الشيخ موفق العودي'), ('smart-ledger', 'دفتر الحسابات الذكي'), ('masjid-translate', 'ترجمة المسجد'),
+    ('salafi-library', 'مكتبة العلماء السلفية'), ('masmou3', 'مسموع'), ('sathi', 'سطحي'), ('sanad', 'سند'),
+    ('bahth-almasader', 'بحث المصادر'), ('alharamain-foods', 'الحرمين للأغذية'),
+    ('-alzaqri-association', 'جمعية آل الزوقري'), ('aldroubi', 'الدروبي'), ('mufarrigh-bot', 'مفرّغ'),
+    ('alaa-hamed-tafreegh', 'تفريغ الشيخ علاء حامد'),
+]
+# آخر منشور لكل تطبيق سبق رفعه يدويًّا إلى القناة، لتكون أول نسخة من السيرفر ردًّا عليه.
+SEED = {'sada-app': 7, 'salafi-library': 8, 'masjid-translate': 6}
+
+
+class _NoKeyElsewhere(urllib.request.HTTPRedirectHandler):
+    """عند التحويل إلى موقع آخر (موقع تنزيل الملفات) لا يُرسل معه مفتاح القراءة."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and new.host != req.host:
+            new.headers.pop('Authorization', None)
+            new.unredirected_hdrs.pop('Authorization', None)
+        return new
+
+
+_open = urllib.request.build_opener(_NoKeyElsewhere).open
+
+
+def gh(path, accept, to=None):
+    """قراءة من GitHub بمفتاح القراءة؛ يعيد النص أو يكتب الملف. لا يُطبع رابط ولا مفتاح."""
+    req = urllib.request.Request('https://api.github.com' + path, headers={
+        'Accept': accept, 'User-Agent': 'apps-backup', 'X-GitHub-Api-Version': '2022-11-28'})
+    if GH:
+        req.add_header('Authorization', 'Bearer ' + GH)
+    with _open(req, timeout=300) as r:
+        if to is None:
+            return r.read().decode().strip()
+        with open(to, 'wb') as f:
+            shutil.copyfileobj(r, f, 1024 * 1024)
+
+
+def tg(method, fields, path=None, name='', start=0, size=0):
+    """طلب إلى تيليجرام؛ الملف يُقرأ من القرص قطعة قطعة. يعيد النتيجة أو يرمي خطأ بلا ذكر المفتاح."""
+    b = uuid.uuid4().hex
+    head = b''
+    for k, v in fields.items():
+        head += ('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (b, k, v)).encode()
+    tail = ('--%s--\r\n' % b).encode()
+    if path:
+        head += ('--%s\r\nContent-Disposition: form-data; name="document"; filename="%s"\r\n'
+                 'Content-Type: application/zip\r\n\r\n' % (b, name)).encode()
+        tail = b'\r\n' + tail
+
+    def body():
+        yield head
+        if path:
+            with open(path, 'rb') as f:
+                f.seek(start)
+                left = size
+                while left > 0:
+                    chunk = f.read(min(1024 * 1024, left))
+                    if not chunk:
+                        break
+                    left -= len(chunk)
+                    yield chunk
+        yield tail
+
+    for attempt in range(5):
+        c = http.client.HTTPSConnection('api.telegram.org', timeout=900)
+        try:
+            c.request('POST', '/bot%s/%s' % (BOT, method), body(), {
+                'Content-Type': 'multipart/form-data; boundary=' + b,
+                'Content-Length': str(len(head) + (size if path else 0) + len(tail))})
+            r = json.loads(c.getresponse().read().decode() or '{}')
+        except Exception as e:  # انقطاع عابر
+            r = {'ok': False, 'description': type(e).__name__}
+        finally:
+            c.close()
+        if r.get('ok'):
+            return r['result']
+        wait = (r.get('parameters') or {}).get('retry_after')
+        if attempt < 4:
+            time.sleep(min(int(wait or 5 * (attempt + 1)) + 1, 120))
+            continue
+        raise RuntimeError('telegram refused %s: %s' % (method, r.get('description')))
+
+
+def main():
+    try:
+        words = open(os.path.join(HERE, 'backup_request.txt'), encoding='utf-8').read().split()
+    except Exception:
+        return
+    if not words or not BOT:
+        return
+    want, force = words[0], 'force' in words[1:]
+    try:
+        state = json.load(open(STATE, encoding='utf-8'))
+    except Exception:
+        state = {}
+    if state.get('request') == want:
+        return
+    apps = state.setdefault('apps', {})
+    run = state.get('run') if (state.get('run') or {}).get('id') == want else None
+    if not run:
+        run = state['run'] = {'id': want, 'sent': [], 'same': [], 'failed': []}
+
+    def keep():
+        tmp = STATE + '.tmp'
+        json.dump(state, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        os.replace(tmp, STATE)
+
+    t0 = time.time()
+    today = datetime.date.today()
+    day = today.isoformat()
+    nice = '%d %s %d' % (today.day, MONTHS[today.month - 1], today.year)
+    done = set(run['sent']) | set(run['same']) | set(run['failed'])
+    left = False
+    for repo, name in APPS:
+        if name in done:
+            continue
+        if time.time() - t0 > LIMIT:
+            left = True
+            break
+        work = tempfile.mkdtemp(prefix='apps-backup-')
+        try:
+            try:
+                sha = gh('/repos/%s/%s/commits/HEAD' % (OWNER, repo), 'application/vnd.github.sha')
+                old = apps.get(repo, {})
+                if old.get('sha') == sha and not force:
+                    run['same'].append(name)
+                    continue
+                z = os.path.join(work, 'a.zip')
+                gh('/repos/%s/%s/zipball/%s' % (OWNER, repo, sha), 'application/vnd.github+json', z)
+            except Exception as e:
+                print('could not read', repo, type(e).__name__)
+                run['failed'].append(name)
+                continue
+            size = os.path.getsize(z)
+            n = max(1, -(-size // PART))
+            zname = '%s - الكود - %s.zip' % (name, day)
+            first, ok = None, True
+            for i in range(1, n + 1):
+                cap = '%s - نسخة %s\n%s • %s' % (name, nice, repo, sha[:7])
+                if n > 1:
+                    cap += '\nجزء %d من %d' % (i, n)
+                    if i == 1:
+                        cap += '\nلجمع الأجزاء على الماك، في مجلدها: cat "%s."* > "%s"' % (zname, zname)
+                fields = {'chat_id': CHAT, 'caption': cap, 'disable_notification': 'true'}
+                # النسخة الجديدة ردّ على النسخة السابقة للتطبيق نفسه، وأجزاؤها ردّ على جزئها الأول
+                to = first or old.get('msg') or SEED.get(repo)
+                if to:
+                    fields['reply_parameters'] = json.dumps({'message_id': int(to), 'allow_sending_without_reply': True})
+                try:
+                    m = tg('sendDocument', fields, z, zname if n == 1 else '%s.%03d' % (zname, i),
+                           (i - 1) * PART, min(PART, size - (i - 1) * PART))
+                except Exception as e:
+                    print(name, e)
+                    ok = False
+                    break
+                first = first or m.get('message_id')
+                time.sleep(3)
+            if ok:
+                apps[repo] = {'sha': sha, 'msg': first, 'day': day, 'parts': n}
+                run['sent'].append(name)
+            else:
+                run['failed'].append(name)
+            print('%s: %.1f MB, %d part(s), %s' % (repo, size / 1048576, n, 'sent' if ok else 'failed'))
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+            keep()
+    if left:
+        return  # الباقي في الدورة التالية
+    lines = ['نسخ التطبيقات - %s' % nice]
+    if run['sent']:
+        lines.append('أُرسل: ' + '، '.join(run['sent']))
+    if run['same']:
+        lines.append('لم يتغيّر منذ آخر نسخة: ' + '، '.join(run['same']))
+    if run['failed']:
+        lines.append('تعذّر: ' + '، '.join(run['failed']))
+    try:
+        tg('sendMessage', {'chat_id': CHAT, 'text': '\n'.join(lines), 'disable_notification': 'true'})
+    except Exception as e:
+        print(e)
+        return  # القناة لا تقبل البوت بعد: يُعاد في الدورة التالية
+    state['request'] = want
+    state.pop('run', None)
+    keep()
+    print('\n'.join(lines))
+
+
+if __name__ == '__main__':
+    main()

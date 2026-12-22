@@ -264,4 +264,16 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    finally:
+        # نسخ كود التطبيقات إلى قناة «نسخ تطبيقاتي» حين يُطلب (tool/backup_apps.py)، في دورة
+        # الفحص كل نصف ساعة فقط. يعمل منفصلًا، وخطؤه أو تأخره لا يمسّ هذه المهمة.
+        if os.environ.get('CHECK_ONLY') == '1':
+            try:
+                import subprocess
+                import sys
+                subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'backup_apps.py')],
+                               timeout=40 * 60)
+            except Exception:
+                pass
