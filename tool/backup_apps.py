@@ -4,12 +4,14 @@
 إلا إذا تغيّر رقم الطلب في tool/backup_request.txt عن آخر طلب أُنجز.
 GitHub يُقرأ منه الكود فقط (كأي سحب عادي)، والرفع إلى تيليجرام يقوم به السيرفر وحده.
 
-لكل تطبيق: يُنزَّل كوده مضغوطًا، ويُرسل إلى القناة بالبوت المخصّص «نسخ تطبيقاتي».
+لكل تطبيق: يُنزَّل كوده مضغوطًا، ويُرسل إلى القناة ببوت مشرف فيها: البوت المخصّص «نسخ تطبيقاتي»
+إن وُضع مفتاحه على السيرفر، وإلا فبوت «ابن الشابرة» الموجود مفتاحه عليه. لا يُرسل إلى أي قناة أخرى.
 النسخة الجديدة تُرسل ردًّا على نسخة التطبيق السابقة، فتُتتبَّع النسخ واحدة بعد واحدة.
-ما لم يتغيّر كوده منذ آخر نسخة لا يُعاد إرساله. ما زاد على 49 ميجا يُقسم أجزاء.
+ما لم يتغيّر كوده منذ آخر نسخة لا يُعاد إرساله. ما زاد على 45 ميجا يُقسم أجزاء.
 
 المفاتيح لا تُكتب هنا ولا تُطبع. تُقرأ من بيئة السيرفر (/opt/jobs/.env):
-  BACKUP_BOT_TOKEN  مفتاح بوت «نسخ تطبيقاتي» (يضعه صاحبه بيده). بلا هذا المفتاح لا يعمل شيء.
+  BACKUP_BOT_TOKEN  مفتاح بوت «نسخ تطبيقاتي» (يضعه صاحبه بيده). إن وُجد فالإرسال به وحده.
+  IBN_BOT_TOKEN     مفتاح بوت «ابن الشابرة» الموجود أصلًا على السيرفر: يُستعمل ما دام الأول غير موضوع.
   GH_TOKEN          مفتاح قراءة GitHub الموجود أصلًا على السيرفر.
 """
 import datetime
@@ -24,11 +26,12 @@ import uuid
 
 OWNER = 'www774475437-svg'
 CHAT = '-1005837576327'  # قناة «نسخ تطبيقاتي» فقط، لا يُرسل إلى غيرها
-BOT = os.environ.get('BACKUP_BOT_TOKEN', '')
+BOT = os.environ.get('BACKUP_BOT_TOKEN') or os.environ.get('IBN_BOT_TOKEN') or ''
 GH = os.environ.get('GH_TOKEN', '')
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = '/opt/jobs/backup-state.json'
-PART = 49 * 1024 * 1024  # البوت يقبل الملف حتى 50 ميجا
+PART = 45 * 1024 * 1024  # البوت يقبل الملف حتى 50 ميجا
+BIG = 900 * 1024 * 1024   # ما زاد على هذا لا يُنزَّل (ليس كود تطبيق)
 LIMIT = 33 * 60          # لا يتجاوز العمل هذه المدة؛ الباقي يُكمل في الدورة التالية
 MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
 
@@ -68,11 +71,19 @@ def gh(path, accept, to=None):
     with _open(req, timeout=300) as r:
         if to is None:
             return r.read().decode().strip()
+        got = 0
         with open(to, 'wb') as f:
-            shutil.copyfileobj(r, f, 1024 * 1024)
+            while True:
+                chunk = r.read(1024 * 1024)
+                if not chunk:
+                    break
+                got += len(chunk)
+                if got > BIG:
+                    raise OverflowError('too big')
+                f.write(chunk)
 
 
-def tg(method, fields, path=None, name='', start=0, size=0):
+def tg(method, fields, path=None, name='', start=0, size=0, tries=5):
     """طلب إلى تيليجرام؛ الملف يُقرأ من القرص قطعة قطعة. يعيد النتيجة أو يرمي خطأ بلا ذكر المفتاح."""
     b = uuid.uuid4().hex
     head = b''
@@ -98,7 +109,7 @@ def tg(method, fields, path=None, name='', start=0, size=0):
                     yield chunk
         yield tail
 
-    for attempt in range(5):
+    for attempt in range(tries):
         c = http.client.HTTPSConnection('api.telegram.org', timeout=900)
         try:
             c.request('POST', '/bot%s/%s' % (BOT, method), body(), {
@@ -112,7 +123,7 @@ def tg(method, fields, path=None, name='', start=0, size=0):
         if r.get('ok'):
             return r['result']
         wait = (r.get('parameters') or {}).get('retry_after')
-        if attempt < 4:
+        if attempt < tries - 1:
             time.sleep(min(int(wait or 5 * (attempt + 1)) + 1, 120))
             continue
         raise RuntimeError('telegram refused %s: %s' % (method, r.get('description')))
@@ -131,6 +142,11 @@ def main():
     except Exception:
         state = {}
     if state.get('request') == want:
+        return
+    try:  # البوت ليس مشرفًا في القناة بعد: لا يُفعل شيء، ويُعاد في الدورة التالية
+        tg('getChat', {'chat_id': CHAT}, tries=1)
+    except Exception:
+        print('the backup channel does not accept this bot yet')
         return
     apps = state.setdefault('apps', {})
     run = state.get('run') if (state.get('run') or {}).get('id') == want else None
