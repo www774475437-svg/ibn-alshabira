@@ -8,6 +8,7 @@ GitHub يُقرأ منه الكود فقط (كأي سحب عادي)، والرف
 إن وُضع مفتاحه على السيرفر، وإلا فبوت «ابن الشابرة» الموجود مفتاحه عليه. لا يُرسل إلى أي قناة أخرى.
 النسخة الجديدة تُرسل ردًّا على نسخة التطبيق السابقة، فتُتتبَّع النسخ واحدة بعد واحدة.
 ما لم يتغيّر كوده منذ آخر نسخة لا يُعاد إرساله. ما زاد على 45 ميجا يُقسم أجزاء.
+ولكل تطبيق رسالة فهرس يكتبها البوت ويحدّثها وحده: «نسخ <التطبيق>» وتحتها رابط مباشر لكل نسخة، الأحدث أولًا.
 
 المفاتيح لا تُكتب هنا ولا تُطبع. تُقرأ من بيئة السيرفر (/opt/jobs/.env):
   BACKUP_BOT_TOKEN  مفتاح بوت «نسخ تطبيقاتي» (يضعه صاحبه بيده). إن وُجد فالإرسال به وحده.
@@ -129,6 +130,45 @@ def tg(method, fields, path=None, name='', start=0, size=0, tries=5):
         raise RuntimeError('telegram refused %s: %s' % (method, r.get('description')))
 
 
+def nice_day(day):
+    y, m, d = (int(x) for x in day.split('-'))
+    return '%d %s %d' % (d, MONTHS[m - 1], y)
+
+
+def link(msg):
+    return 'https://t.me/c/%s/%d' % (CHAT[4:], int(msg))
+
+
+def indexes(state, keep):
+    """رسالة الفهرس لكل تطبيق: تُنشأ أول مرة ثم تُحرَّر كلما وصلت نسخة جديدة. يعيد True إن بقي شيء لم يُكتب."""
+    names = dict(APPS)
+    left = False
+    for repo, a in state.get('apps', {}).items():
+        vs = a.setdefault('versions', [[a['day'], a['msg']]] if a.get('msg') else [])
+        if not vs or a.get('ix_done') == vs[-1][1] or repo not in names:
+            continue
+        text = 'نسخ «%s»\nكل نسخة برابطها المباشر، والأحدث أولًا:\n\n' % names[repo]
+        text += '\n'.join('%s — %s' % (nice_day(d), link(m)) for d, m in reversed(vs[-40:]))
+        fields = {'chat_id': CHAT, 'text': text, 'disable_notification': 'true',
+                  'link_preview_options': json.dumps({'is_disabled': True})}
+        try:
+            if a.get('ix'):
+                try:
+                    tg('editMessageText', dict(fields, message_id=str(a['ix'])), tries=2)
+                except Exception as e:
+                    if 'not modified' not in str(e):
+                        raise
+            else:
+                a['ix'] = tg('sendMessage', fields, tries=3).get('message_id')
+                time.sleep(2)
+            a['ix_done'] = vs[-1][1]
+            keep()
+        except Exception as e:
+            print('index', repo, e)
+            left = True
+    return left
+
+
 def main():
     try:
         words = open(os.path.join(HERE, 'backup_request.txt'), encoding='utf-8').read().split()
@@ -141,22 +181,28 @@ def main():
         state = json.load(open(STATE, encoding='utf-8'))
     except Exception:
         state = {}
-    if state.get('request') == want:
+
+    def keep():
+        tmp = STATE + '.tmp'
+        json.dump(state, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        os.replace(tmp, STATE)
+
+    stale = any((a.get('versions') or ([[0, a['msg']]] if a.get('msg') else [[0, 0]]))[-1][1] != a.get('ix_done')
+                for r, a in state.get('apps', {}).items() if a.get('msg') and r in dict(APPS))
+    if state.get('request') == want and not stale:
         return
     try:  # البوت ليس مشرفًا في القناة بعد: لا يُفعل شيء، ويُعاد في الدورة التالية
         tg('getChat', {'chat_id': CHAT}, tries=1)
     except Exception:
         print('the backup channel does not accept this bot yet')
         return
+    if state.get('request') == want:
+        indexes(state, keep)
+        return
     apps = state.setdefault('apps', {})
     run = state.get('run') if (state.get('run') or {}).get('id') == want else None
     if not run:
         run = state['run'] = {'id': want, 'sent': [], 'same': [], 'failed': []}
-
-    def keep():
-        tmp = STATE + '.tmp'
-        json.dump(state, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-        os.replace(tmp, STATE)
 
     t0 = time.time()
     today = datetime.date.today()
@@ -209,7 +255,9 @@ def main():
                 first = first or m.get('message_id')
                 time.sleep(3)
             if ok:
-                apps[repo] = {'sha': sha, 'msg': first, 'day': day, 'parts': n}
+                vs = old.get('versions') or ([[old['day'], old['msg']]] if old.get('msg') else [])
+                apps[repo] = dict({k: old[k] for k in ('ix', 'ix_done') if k in old},
+                                  sha=sha, msg=first, day=day, parts=n, versions=vs + [[day, first]])
                 run['sent'].append(name)
             else:
                 run['failed'].append(name)
@@ -217,6 +265,7 @@ def main():
         finally:
             shutil.rmtree(work, ignore_errors=True)
             keep()
+    indexes(state, keep)
     if left:
         return  # الباقي في الدورة التالية
     lines = ['نسخ التطبيقات - %s' % nice]
