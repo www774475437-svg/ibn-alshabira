@@ -1,7 +1,9 @@
 """نسخ كود تطبيقاتي إلى قناة تيليجرام «نسخ تطبيقاتي»، من السيرفر لا من GitHub.
 
 يعمل على سيرفر Hetzner داخل مهمة «ibn stats check» (كل نصف ساعة)، ولا يفعل شيئًا
-إلا إذا تغيّر رقم الطلب في tool/backup_request.txt عن آخر طلب أُنجز.
+إلا إذا تغيّر رقم الطلب في tool/backup_request.txt عن آخر طلب أُنجز. وإن كان في الملف كلمة daily
+فكل يوم جديد طلب جديد: تُرسل نسخة كل تطبيق تغيّر كوده منذ آخر نسخة، ورابطها يُضاف إلى رسالة فهرسه،
+واليوم الذي لم يتغيّر فيه شيء يمرّ بلا رسالة.
 GitHub يُقرأ منه الكود فقط (كأي سحب عادي)، والرفع إلى تيليجرام يقوم به السيرفر وحده.
 
 لكل تطبيق: يُنزَّل كوده مضغوطًا، ويُرسل إلى القناة ببوت مشرف فيها: البوت المخصّص «نسخ تطبيقاتي»
@@ -43,7 +45,7 @@ APPS = [
     ('salafi-library', 'مكتبة العلماء السلفية'), ('masmou3', 'مسموع'), ('sathi', 'سطحي'), ('sanad', 'سند'),
     ('bahth-almasader', 'بحث المصادر'), ('alharamain-foods', 'الحرمين للأغذية'),
     ('-alzaqri-association', 'جمعية آل الزوقري'), ('aldroubi', 'الدروبي'), ('mufarrigh-bot', 'مفرّغ'),
-    ('alaa-hamed-tafreegh', 'تفريغ الشيخ علاء حامد'),
+    ('alaa-hamed-tafreegh', 'تفريغ الشيخ علاء حامد'), ('alhashidi', 'الشيخ فيصل الحاشدي'),
 ]
 # آخر منشور لكل تطبيق سبق رفعه يدويًّا إلى القناة، لتكون أول نسخة من السيرفر ردًّا عليه.
 SEED = {'sada-app': 7, 'salafi-library': 8, 'masjid-translate': 6}
@@ -176,7 +178,9 @@ def main():
         return
     if not words or not BOT:
         return
-    want, force = words[0], 'force' in words[1:]
+    want, force, daily = words[0], 'force' in words[1:], 'daily' in words[1:]
+    if daily:  # كل يوم طلب جديد من تلقاء نفسه
+        want += '@' + datetime.date.today().isoformat()
     try:
         state = json.load(open(STATE, encoding='utf-8'))
     except Exception:
@@ -275,11 +279,12 @@ def main():
         lines.append('لم يتغيّر منذ آخر نسخة: ' + '، '.join(run['same']))
     if run['failed']:
         lines.append('تعذّر: ' + '، '.join(run['failed']))
-    try:
-        tg('sendMessage', {'chat_id': CHAT, 'text': '\n'.join(lines), 'disable_notification': 'true'})
-    except Exception as e:
-        print(e)
-        return  # القناة لا تقبل البوت بعد: يُعاد في الدورة التالية
+    if run['sent'] or not daily:  # اليوم الذي لم يُرسل فيه شيء يمرّ بلا رسالة
+        try:
+            tg('sendMessage', {'chat_id': CHAT, 'text': '\n'.join(lines), 'disable_notification': 'true'})
+        except Exception as e:
+            print(e)
+            return  # القناة لا تقبل البوت بعد: يُعاد في الدورة التالية
     state['request'] = want
     state.pop('run', None)
     keep()
