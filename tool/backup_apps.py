@@ -25,6 +25,7 @@ import os
 import shutil
 import tempfile
 import time
+import unicodedata
 import urllib.request
 import uuid
 
@@ -154,11 +155,12 @@ def nice_day(day):
 
 
 WEEK_TAG = '#نسخة_الأسبوع'
-IX = 2  # شكل رسالة الفهرس؛ يُزاد إذا تغيّر نصها لتُحدَّث كلها
+IX = 3  # شكل رسالة الفهرس؛ يُزاد إذا تغيّر نصها لتُحدَّث كلها
 
 
 def tag(name):
-    """وسم باسم التطبيق يصلح للبحث في القناة: المسافات والرموز تصير شرطة سفلية."""
+    """وسم باسم التطبيق يصلح للبحث في القناة: المسافات والرموز تصير شرطة سفلية، والتشكيل يُحذف لأنه يقطع الوسم."""
+    name = ''.join(c for c in name if not unicodedata.combining(c))
     return '#' + '_'.join(''.join(c if c.isalnum() else ' ' for c in name).split())
 
 
