@@ -1,9 +1,10 @@
 """نسخ كود تطبيقاتي إلى قناة تيليجرام «نسخ تطبيقاتي»، من السيرفر لا من GitHub.
 
 يعمل على سيرفر Hetzner داخل مهمة «ibn stats check» (كل نصف ساعة)، ولا يفعل شيئًا
-إلا إذا تغيّر رقم الطلب في tool/backup_request.txt عن آخر طلب أُنجز. وإن كان في الملف كلمة daily
-فكل يوم جديد طلب جديد: تُرسل نسخة كل تطبيق تغيّر كوده منذ آخر نسخة، ورابطها يُضاف إلى رسالة فهرسه،
-واليوم الذي لم يتغيّر فيه شيء يمرّ بلا رسالة.
+إلا إذا تغيّر رقم الطلب في tool/backup_request.txt عن آخر طلب أُنجز. وإن كان في الملف كلمة weekly
+فكل أسبوع جديد (يبدأ يوم الجمعة) طلب جديد: تُرسل نسخة كل تطبيق تغيّر كوده منذ آخر نسخة، ورابطها يُضاف إلى
+رسالة فهرسه، والأسبوع الذي لم يتغيّر فيه شيء يمرّ بلا رسالة. (وكلمة daily تفعل ذلك كل يوم.)
+المؤقت كله على السيرفر، ولا مؤقت في GitHub. وكل نسخة عليها وسمان: #نسخة_الأسبوع ووسم باسم التطبيق.
 GitHub يُقرأ منه الكود فقط (كأي سحب عادي)، والرفع إلى تيليجرام يقوم به السيرفر وحده.
 
 لكل تطبيق: يُنزَّل كوده مضغوطًا، ويُرسل إلى القناة ببوت مشرف فيها: البوت المخصّص «نسخ تطبيقاتي»
@@ -152,6 +153,15 @@ def nice_day(day):
     return '%d %s %d' % (d, MONTHS[m - 1], y)
 
 
+WEEK_TAG = '#نسخة_الأسبوع'
+IX = 2  # شكل رسالة الفهرس؛ يُزاد إذا تغيّر نصها لتُحدَّث كلها
+
+
+def tag(name):
+    """وسم باسم التطبيق يصلح للبحث في القناة: المسافات والرموز تصير شرطة سفلية."""
+    return '#' + '_'.join(''.join(c if c.isalnum() else ' ' for c in name).split())
+
+
 def link(msg):
     return 'https://t.me/c/%s/%d' % (CHAT[4:], int(msg))
 
@@ -162,10 +172,11 @@ def indexes(state, keep):
     left = False
     for repo, a in state.get('apps', {}).items():
         vs = a.setdefault('versions', [[a['day'], a['msg']]] if a.get('msg') else [])
-        if not vs or a.get('ix_done') == vs[-1][1] or repo not in names:
+        if not vs or (a.get('ix_done') == vs[-1][1] and a.get('ix_v') == IX) or repo not in names:
             continue
         text = 'نسخ «%s»\nكل نسخة برابطها المباشر، والأحدث أولًا:\n\n' % names[repo]
         text += '\n'.join('%s — %s' % (nice_day(d), link(m)) for d, m in reversed(vs[-40:]))
+        text += '\n\n' + tag(names[repo])
         fields = {'chat_id': CHAT, 'text': text, 'disable_notification': 'true',
                   'link_preview_options': json.dumps({'is_disabled': True})}
         try:
@@ -178,7 +189,7 @@ def indexes(state, keep):
             else:
                 a['ix'] = tg('sendMessage', fields, tries=3).get('message_id')
                 time.sleep(2)
-            a['ix_done'] = vs[-1][1]
+            a['ix_done'], a['ix_v'] = vs[-1][1], IX
             keep()
         except Exception as e:
             print('index', repo, e)
@@ -193,9 +204,11 @@ def main():
         return
     if not words or not BOT:
         return
-    want, force, daily = words[0], 'force' in words[1:], 'daily' in words[1:]
+    want, force, daily, weekly = words[0], 'force' in words[1:], 'daily' in words[1:], 'weekly' in words[1:]
     if daily:  # كل يوم طلب جديد من تلقاء نفسه
         want += '@' + datetime.date.today().isoformat()
+    elif weekly:  # كل أسبوع طلب جديد، ويبدأ الأسبوع يوم الجمعة
+        want += '@week%d' % ((datetime.date.today().toordinal() - 5) // 7)
     try:
         state = json.load(open(STATE, encoding='utf-8'))
     except Exception:
@@ -206,7 +219,7 @@ def main():
         json.dump(state, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         os.replace(tmp, STATE)
 
-    stale = any((a.get('versions') or ([[0, a['msg']]] if a.get('msg') else [[0, 0]]))[-1][1] != a.get('ix_done')
+    stale = any((a.get('versions') or ([[0, a['msg']]] if a.get('msg') else [[0, 0]]))[-1][1] != a.get('ix_done') or a.get('ix_v') != IX
                 for r, a in state.get('apps', {}).items() if a.get('msg') and r in dict(APPS))
     if state.get('request') == want and not stale:
         return
@@ -255,7 +268,7 @@ def main():
             zname = '%s - الكود - %s.zip' % (name, day)
             first, ok = None, True
             for i in range(1, n + 1):
-                cap = '%s - نسخة %s\n%s • %s' % (name, nice, repo, sha[:7])
+                cap = '%s - نسخة %s\n%s • %s\n%s %s' % (name, nice, repo, sha[:7], WEEK_TAG, tag(name))
                 if n > 1:
                     cap += '\nجزء %d من %d' % (i, n)
                     if i == 1:
@@ -276,7 +289,7 @@ def main():
                 time.sleep(3)
             if ok:
                 vs = old.get('versions') or ([[old['day'], old['msg']]] if old.get('msg') else [])
-                apps[repo] = dict({k: old[k] for k in ('ix', 'ix_done') if k in old},
+                apps[repo] = dict({k: old[k] for k in ('ix', 'ix_done', 'ix_v') if k in old},
                                   sha=sha, msg=first, day=day, parts=n, versions=vs + [[day, first]])
                 run['sent'].append(name)
             else:
@@ -288,6 +301,10 @@ def main():
     indexes(state, keep)
     if left:
         return  # الباقي في الدورة التالية
+    if run['failed'] and not run.get('again'):  # انقطاع عابر لا يؤخّر النسخة أسبوعًا: محاولة ثانية بعد نصف ساعة
+        run['failed'], run['again'] = [], True
+        keep()
+        return
     lines = ['نسخ التطبيقات - %s' % nice]
     if run['sent']:
         lines.append('أُرسل: ' + '، '.join(run['sent']))
@@ -295,7 +312,8 @@ def main():
         lines.append('لم يتغيّر منذ آخر نسخة: ' + '، '.join(run['same']))
     if run['failed']:
         lines.append('تعذّر: ' + '، '.join(run['failed']))
-    if run['sent'] or not daily:  # اليوم الذي لم يُرسل فيه شيء يمرّ بلا رسالة
+    lines.append(WEEK_TAG)
+    if run['sent'] or not (daily or weekly):  # الوقت الذي لم يُرسل فيه شيء يمرّ بلا رسالة
         try:
             tg('sendMessage', {'chat_id': CHAT, 'text': '\n'.join(lines), 'disable_notification': 'true'})
         except Exception as e:
