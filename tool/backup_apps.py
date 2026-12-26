@@ -45,8 +45,10 @@ APPS = [
     ('salafi-library', 'مكتبة العلماء السلفية'), ('masmou3', 'مسموع'), ('sathi', 'سطحي'), ('sanad', 'سند'),
     ('bahth-almasader', 'بحث المصادر'), ('alharamain-foods', 'الحرمين للأغذية'),
     ('-alzaqri-association', 'جمعية آل الزوقري'), ('aldroubi', 'الدروبي'), ('mufarrigh-bot', 'مفرّغ'),
-    ('alaa-hamed-tafreegh', 'تفريغ الشيخ علاء حامد'), ('alhashidi', 'الشيخ فيصل الحاشدي'),
+    ('alaa-hamed-tafreegh', 'تفريغ الشيخ علاء حامد'), ('alhashidi', 'الشيخ فيصل الحاشدي'), ('dev-panel', 'لوحة المطوّر'),
 ]
+# مخازن ملفات لا تطبيقات، ونسخها ليست كودًا: لا تُرسل.
+STORES = {'smart-mushaf-store', 'muntaqayat-backgrounds', 'muntaqayat-voices', 'makhzan1-ulama', 'makhzan2-ulama'}
 # آخر منشور لكل تطبيق سبق رفعه يدويًّا إلى القناة، لتكون أول نسخة من السيرفر ردًّا عليه.
 SEED = {'sada-app': 7, 'salafi-library': 8, 'masjid-translate': 6}
 
@@ -132,6 +134,19 @@ def tg(method, fields, path=None, name='', start=0, size=0, tries=5):
         raise RuntimeError('telegram refused %s: %s' % (method, r.get('description')))
 
 
+def new_apps():
+    """كل مستودع جديد في الحساب يدخل النسخ من تلقاء نفسه، ولو لم يُكتب في APPS. اسمه وصفه العربي إن وُجد."""
+    try:
+        have = {r for r, _ in APPS} | STORES
+        for r in json.loads(gh('/users/%s/repos?per_page=100&sort=created' % OWNER, 'application/vnd.github+json')):
+            if r['name'] in have or r.get('fork') or r['name'].lower() == OWNER.lower() or not r.get('size'):
+                continue
+            d = ' '.join((r.get('description') or '').replace('/', ' ').split())
+            APPS.append((r['name'], d if 0 < len(d) <= 40 and d not in dict(APPS).values() else r['name']))
+    except Exception as e:  # القائمة المكتوبة تكفي حتى الدورة التالية
+        print('could not list the repositories', type(e).__name__)
+
+
 def nice_day(day):
     y, m, d = (int(x) for x in day.split('-'))
     return '%d %s %d' % (d, MONTHS[m - 1], y)
@@ -200,6 +215,7 @@ def main():
     except Exception:
         print('the backup channel does not accept this bot yet')
         return
+    new_apps()
     if state.get('request') == want:
         indexes(state, keep)
         return
