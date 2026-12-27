@@ -277,3 +277,8 @@ if __name__ == '__main__':
                                timeout=40 * 60)
             except Exception:
                 pass
+            # تنبيهات الأعداد لصاحب التطبيقات على تيليجرام (tool/alerts.py)، منفصلة كذلك
+            try:
+                subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'alerts.py')], timeout=300)
+            except Exception:
+                pass
